@@ -12,6 +12,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <!-- Cấu hình Firebase Online (chỉnh trong file firebase-config.js cùng thư mục để đồng bộ đa thiết bị) -->
+  <script src="./firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
   <style>
     :root {
       --primary: #0f8f5c;
@@ -1140,9 +1145,48 @@
       .content-area { padding: 14px 12px 30px; }
       .topbar { padding: 10px 14px; }
     }
+
+    /* Cloud Sync Status & Boot Overlay */
+    #boot-overlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: linear-gradient(145deg, #073f2f 0%, #0b5d40 60%, #0e7752 100%);
+      color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; font-weight: 600; font-size: 14px;
+    }
+    .boot-spinner {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 3.5px solid rgba(255,255,255,0.28); border-top-color: #fff;
+      animation: itexSpin 0.8s linear infinite;
+    }
+    @keyframes itexSpin { to { transform: rotate(360deg); } }
+    .cloud-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .cloud-badge.online { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .cloud-badge.local { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+    .cloud-badge.error { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+    .cloud-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+    .cloud-badge.online .cloud-dot { animation: pulseOnline 1.8s infinite; }
+    .uid-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #f1f6f4; border: 1px dashed var(--primary); border-radius: 9px;
+      padding: 7px 10px; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12px;
+      color: #0b4a33; word-break: break-all;
+    }
+    .code-area {
+      width: 100%; min-height: 150px; font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 12px; padding: 10px 12px; border: 1.5px solid var(--border-strong);
+      border-radius: 10px; background: #0f241c; color: #d1fae5; line-height: 1.55;
+    }
   </style>
 </head>
 <body>
+  <div id="boot-overlay" class="hidden">
+    <div class="boot-spinner"></div>
+    <div id="boot-overlay-text">Đang kết nối dữ liệu trực tuyến...</div>
+  </div>
 
   <!-- ================================================================
        VIEW 1: AUTHENTICATION (SPLIT-SCREEN MATCHING REFERENCE IMAGE)
@@ -1234,6 +1278,9 @@
             <strong id="auth-top-brand">iTeX</strong>
             <span id="auth-top-sub">TRỘN ĐỀ TRẮC NGHIỆM</span>
           </div>
+          <span class="cloud-badge local" id="auth-cloud-badge" style="margin-left:auto;" title="Trạng thái cơ sở dữ liệu">
+            <span class="cloud-dot"></span><span>Cục bộ</span>
+          </span>
         </div>
 
         <div class="auth-card">
@@ -1242,7 +1289,7 @@
             <h1 id="lbl-login-title">Đăng nhập</h1>
             <p class="auth-card-sub" id="lbl-login-sub">Chào mừng bạn quay trở lại! Vui lòng nhập thông tin để đăng nhập.</p>
 
-            <form id="form-login" onsubmit="return handleLogin(event)">
+            <form id="form-login" onsubmit="handleLogin(event); return false;">
               <div class="form-group">
                 <label class="form-label" id="lbl-username">Tên đăng nhập hoặc Email</label>
                 <div class="input-wrap">
@@ -1305,7 +1352,7 @@
           <div id="auth-form-register" class="hidden">
             <h1>Đăng ký tài khoản</h1>
             <p class="auth-card-sub">Tạo tài khoản Gmail để nhận ngay <strong id="reg-free-turns">10</strong> lượt trộn đề miễn phí!</p>
-            <form onsubmit="return handleRegister(event)">
+            <form onsubmit="handleRegister(event); return false;">
               <div class="form-group">
                 <label class="form-label">Họ và tên</label>
                 <div class="input-wrap no-icon">
@@ -1322,12 +1369,12 @@
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">Mật khẩu (tối thiểu 4 ký tự)</label>
+                <label class="form-label">Mật khẩu (tối thiểu 6 ký tự)</label>
                 <div class="input-wrap">
                   <span class="input-icon">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </span>
-                  <input type="password" id="reg-password" placeholder="Tạo mật khẩu..." minlength="4" required />
+                  <input type="password" id="reg-password" placeholder="Tạo mật khẩu (≥ 6 ký tự)..." minlength="6" required />
                 </div>
               </div>
               <button type="submit" class="btn-primary btn-block">Đăng ký &amp; Nhận lượt miễn phí</button>
@@ -1340,15 +1387,15 @@
           <!-- Forgot Password Form -->
           <div id="auth-form-forgot" class="hidden">
             <h1>Quên mật khẩu</h1>
-            <p class="auth-card-sub">Nhập Gmail đã đăng ký hoặc liên hệ trực tiếp Admin để được cấp lại mật khẩu nhanh chóng.</p>
-            <form onsubmit="return handleForgot(event)">
+            <p class="auth-card-sub">Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu qua Firebase Authentication (hoặc liên hệ Admin nếu cần hỗ trợ).</p>
+            <form onsubmit="handleForgot(event); return false;">
               <div class="form-group">
                 <label class="form-label">Email tài khoản</label>
                 <div class="input-wrap no-icon">
                   <input type="email" id="forgot-email" placeholder="example@gmail.com" required />
                 </div>
               </div>
-              <button type="submit" class="btn-primary btn-block">Gửi yêu cầu hỗ trợ</button>
+              <button type="submit" class="btn-primary btn-block" id="btn-forgot-submit">Gửi liên kết đặt lại mật khẩu</button>
             </form>
             <div id="forgot-contact-info" class="alert-box alert-info" style="margin-top:14px;display:none;"></div>
             <div class="auth-links-bottom">
@@ -1447,7 +1494,8 @@
 // =====================================================================
 const STORAGE_KEY = 'itex_tronde_db_v1';
 const SESSION_KEY = 'itex_tronde_session_v1';
-const ONLINE_TIMEOUT_MS = 20000; // 20s không heartbeat => Offline
+const ONLINE_TIMEOUT_MS = 45000; // 45s không heartbeat => Offline
+const SAMPLE_CHUNK_SIZE = 450000; // 450KB/chunk (< giới hạn 1MB/doc của Firestore)
 const DEFAULT_SAMPLE_DOCX_NAME = 'De_Mau_Chuan_iTeX.docx';
 const DEFAULT_SAMPLE_DOCX_B64 = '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';
 
@@ -1652,7 +1700,870 @@ function defaultDatabase() {
   };
 }
 
+function getConfiguredAdminEmail() {
+  return String(window.ITEX_ADMIN_EMAIL || 'admin@itex.edu.vn').trim().toLowerCase();
+}
+
+function getConfiguredAdminUids() {
+  const arr = window.ITEX_ADMIN_UIDS;
+  if (!Array.isArray(arr)) return [];
+  return arr.map(x => String(x || '').trim()).filter(x => x && !x.includes('DAN_'));
+}
+
+function isConfiguredAdminAuth(authUser) {
+  if (!authUser) return false;
+  const uid = String(authUser.uid || '').trim();
+  const email = String(authUser.email || '').trim().toLowerCase();
+  if (uid && getConfiguredAdminUids().includes(uid)) return true;
+  if (email && email === getConfiguredAdminEmail()) return true;
+  return false;
+}
+
+function defaultOnlineDatabase() {
+  const now = Date.now();
+  const def = defaultDatabase();
+  return {
+    settings: { ...def.settings, updatedAt: now },
+    sampleExam: { ...def.sampleExam, chunkCount: 0, uploadedAt: now, downloads: 0, dataB64: '' },
+    users: [],
+    transactions: [],
+    shuffleLogs: [],
+  };
+}
+
 let DB = loadDB();
+let sampleBytesCache = { key: '', bytes: null };
+let activeAuthUid = '';
+
+// =====================================================================
+// CLOUD SYNC ENGINE v4 (FIREBASE AUTH + STRICT FIRESTORE RULES)
+// =====================================================================
+const CloudDB = {
+  mode: 'local', // 'local' | 'connecting' | 'online' | 'error'
+  projectId: '',
+  errorMsg: '',
+  auth: null,
+  db: null,
+  unsubs: [],
+  autoRenderTimer: null,
+  pendingAdminSetup: false,
+  isSeededAdminOk: false,
+  listeningForRole: '',
+  listeningForUid: '',
+
+  isOnline() {
+    return this.mode === 'online' && this.db !== null;
+  },
+
+  isAuthReady() {
+    return this.mode === 'online' && this.auth !== null;
+  },
+
+  getConfig() {
+    const cfg = window.ITEX_FIREBASE_CONFIG;
+    if (cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId && !String(cfg.apiKey).includes('DAN_')) {
+      return cfg;
+    }
+    return null;
+  },
+
+  translateError(err) {
+    const code = (err && err.code) || '';
+    const msg = (err && err.message) || String(err);
+    const map = {
+      'auth/invalid-email': 'Địa chỉ email không hợp lệ.',
+      'auth/user-disabled': 'Tài khoản này đã bị vô hiệu hóa trên Firebase.',
+      'auth/user-not-found': 'Email chưa được đăng ký tài khoản.',
+      'auth/wrong-password': 'Mật khẩu không chính xác.',
+      'auth/invalid-credential': 'Email hoặc mật khẩu không chính xác.',
+      'auth/email-already-in-use': 'Email này đã được sử dụng! Vui lòng đăng nhập hoặc dùng Quên mật khẩu.',
+      'auth/weak-password': 'Mật khẩu quá yếu (Firebase yêu cầu tối thiểu 6 ký tự).',
+      'auth/too-many-requests': 'Thử đăng nhập quá nhiều lần. Vui lòng chờ vài phút rồi thử lại.',
+      'auth/popup-blocked': 'Trình duyệt đang chặn cửa sổ đăng nhập Google. Vui lòng cho phép popup và thử lại.',
+      'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập Google.',
+      'auth/cancelled-popup-request': 'Yêu cầu đăng nhập Google trước đó đã bị hủy.',
+      'auth/unauthorized-domain': 'Tên miền chưa được cấp phép! Vào Firebase Console → Authentication → Settings → Authorized domains để thêm tên miền (VD: itexteam.github.io).',
+      'auth/operation-not-allowed': 'Phương thức đăng nhập này chưa được bật! Vào Firebase Console → Authentication → Sign-in method để bật Email/Password và Google.',
+      'auth/requires-recent-login': 'Vì lý do bảo mật, bạn cần đăng xuất và đăng nhập lại trước khi đổi mật khẩu.',
+      'auth/network-request-failed': 'Lỗi kết nối mạng tới máy chủ xác thực Google/Firebase.',
+    };
+    if (map[code]) return map[code];
+    if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+      return 'Firestore từ chối quyền truy cập (permission-denied). Kiểm tra lại firestore.rules đã điền đúng UID Admin và Publish chưa.';
+    }
+    if (code === 'not-found' || msg.includes('not found')) {
+      return 'Chưa tạo Firestore Database trong dự án Firebase (Build → Firestore Database → Create database).';
+    }
+    if (code === 'unavailable' || msg.includes('offline')) {
+      return 'Mất kết nối mạng tới Firebase Firestore. Vui lòng kiểm tra Internet.';
+    }
+    if (msg.includes('API key')) {
+      return 'Mã apiKey trong firebase-config.js chưa chính xác.';
+    }
+    return msg;
+  },
+
+  async waitForSdk(timeoutMs = 10000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function' && typeof firebase.firestore === 'function') {
+        return true;
+      }
+      await new Promise(r => setTimeout(r, 120));
+    }
+    return false;
+  },
+
+  async init() {
+    const cfg = this.getConfig();
+    if (!cfg) {
+      this.mode = 'local';
+      this.projectId = '';
+      this.errorMsg = '';
+      updateCloudStatusUI();
+      return false;
+    }
+
+    this.mode = 'connecting';
+    this.projectId = cfg.projectId || '';
+    showBootOverlay(true, 'Đang kết nối Firebase Auth & Firestore...');
+
+    try {
+      const sdkReady = await this.waitForSdk(10000);
+      if (!sdkReady) throw new Error('Không tải được Firebase Auth / Firestore SDK từ CDN (kiểm tra mạng hoặc trình chặn quảng cáo).');
+
+      if (!firebase.apps.length) {
+        firebase.initializeApp(cfg);
+      }
+      this.auth = firebase.auth();
+      this.auth.languageCode = 'vi';
+      this.db = firebase.firestore();
+      this.mode = 'online';
+      this.errorMsg = '';
+      updateCloudStatusUI();
+      return true;
+    } catch (err) {
+      console.error('[iTeX CloudDB] Init failed:', err);
+      this.mode = 'error';
+      this.auth = null;
+      this.db = null;
+      this.errorMsg = this.translateError(err);
+      updateCloudStatusUI();
+      toast('Lỗi kết nối Firebase: ' + this.errorMsg, 'error');
+      return false;
+    } finally {
+      showBootOverlay(false);
+    }
+  },
+
+  waitForInitialAuth() {
+    if (!this.auth) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const unsub = this.auth.onAuthStateChanged(user => {
+        try { unsub(); } catch (_) {}
+        resolve(user || null);
+      }, () => {
+        try { unsub(); } catch (_) {}
+        resolve(null);
+      });
+    });
+  },
+
+  async setAuthPersistence(remember) {
+    if (!this.auth) return;
+    try {
+      const p = remember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION;
+      await this.auth.setPersistence(p);
+    } catch (_) {}
+  },
+
+  // Tải & khởi tạo hồ sơ user sau khi Firebase Auth xác thực thành công
+  async hydrateForSignedInUser(authUser, preferredName = '') {
+    const d = this.db;
+    const def = defaultOnlineDatabase();
+    this.pendingAdminSetup = false;
+    this.isSeededAdminOk = false;
+
+    const uid = authUser.uid;
+    const email = String(authUser.email || '').trim().toLowerCase();
+    const isGoogle = (authUser.providerData || []).some(p => p && p.providerId === 'google.com');
+    const displayName = (preferredName || authUser.displayName || email.split('@')[0] || 'Giáo viên').trim();
+    const photoUrl = authUser.photoURL || '';
+    const wantsAdmin = isConfiguredAdminAuth(authUser);
+
+    // 1. Đọc settings nếu có (người dùng đã đăng nhập có quyền read)
+    let settingsData = { ...def.settings };
+    let settingsExists = false;
+    try {
+      const setSnap = await d.collection('itex_app').doc('settings').get();
+      if (setSnap.exists) {
+        settingsExists = true;
+        settingsData = { ...def.settings, ...(setSnap.data() || {}) };
+      }
+    } catch (e) {
+      console.warn('[CloudDB] settings read:', e);
+    }
+
+    // 2. Đọc hoặc tạo hồ sơ user trong itex_users/{uid} (KHÔNG LƯU PASSWORD!)
+    const uRef = d.collection('itex_users').doc(uid);
+    const uSnap = await uRef.get();
+    let userData = null;
+
+    if (uSnap.exists) {
+      const raw = uSnap.data() || {};
+      userData = { id: uid, ...raw };
+      delete userData.password;
+
+      // Nếu user được cấu hình làm Admin nhưng role trong Firestore chưa phải admin -> thử nâng quyền (chỉ thành công khi Rules isAdmin() = true)
+      if (wantsAdmin && userData.role !== 'admin') {
+        try {
+          await uRef.update({ role: 'admin', turnsRemaining: Math.max(999999, Number(userData.turnsRemaining) || 0) });
+          userData.role = 'admin';
+          userData.turnsRemaining = Math.max(999999, Number(userData.turnsRemaining) || 0);
+        } catch (err) {
+          if (err && err.code === 'permission-denied') {
+            this.pendingAdminSetup = true;
+          }
+        }
+      }
+
+      // Cập nhật ảnh đại diện Google nếu mới có
+      if (photoUrl && !userData.avatarUrl && userData.banned !== true) {
+        try {
+          await uRef.update({ avatarUrl: photoUrl });
+          userData.avatarUrl = photoUrl;
+        } catch (_) {}
+      }
+    } else {
+      const now = Date.now();
+      const freeTurns = Number(settingsData.defaultFreeTurns);
+      const safeInitialTurns = Number.isFinite(freeTurns) && freeTurns >= 0 ? freeTurns : 10;
+      const baseDoc = {
+        id: uid,
+        username: email.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user',
+        name: displayName,
+        email,
+        role: wantsAdmin ? 'admin' : 'user',
+        provider: isGoogle ? 'google' : 'local',
+        avatarColor: wantsAdmin ? '#064e3b' : randomColor(),
+        avatarUrl: photoUrl,
+        turnsRemaining: wantsAdmin ? 999999 : safeInitialTurns,
+        turnsUsed: 0,
+        topupCount: 0,
+        totalPaid: 0,
+        banned: false,
+        createdAt: now,
+        lastActiveAt: now,
+        online: true,
+      };
+
+      if (wantsAdmin) {
+        try {
+          await uRef.set(baseDoc);
+          userData = baseDoc;
+        } catch (err) {
+          if (err && err.code === 'permission-denied') {
+            // Chưa thêm UID vào firestore.rules -> tạo hồ sơ user thường trước để chủ web đăng nhập lấy UID
+            this.pendingAdminSetup = true;
+            const fallbackDoc = { ...baseDoc, role: 'user', avatarColor: randomColor(), turnsRemaining: safeInitialTurns };
+            await uRef.set(fallbackDoc);
+            userData = fallbackDoc;
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        await uRef.set(baseDoc);
+        userData = baseDoc;
+      }
+    }
+
+    // Nếu là Admin thật -> thử khởi tạo settings & sampleMeta nếu Firestore còn trống
+    let sampleData = { ...def.sampleExam, dataB64: '' };
+    if (userData.role === 'admin') {
+      try {
+        if (!settingsExists) {
+          await d.collection('itex_app').doc('settings').set(settingsData);
+        }
+        const metaSnap = await d.collection('itex_app').doc('sampleMeta').get();
+        if (metaSnap.exists) {
+          sampleData = { ...def.sampleExam, ...(metaSnap.data() || {}), dataB64: '' };
+        } else {
+          const { dataB64, ...metaOnly } = sampleData;
+          await d.collection('itex_app').doc('sampleMeta').set(metaOnly);
+        }
+        this.isSeededAdminOk = true;
+      } catch (err) {
+        if (err && err.code === 'permission-denied') {
+          this.pendingAdminSetup = true;
+        } else {
+          console.warn('[CloudDB] admin seed:', err);
+        }
+      }
+    } else {
+      try {
+        const metaSnap = await d.collection('itex_app').doc('sampleMeta').get();
+        if (metaSnap.exists) {
+          sampleData = { ...def.sampleExam, ...(metaSnap.data() || {}), dataB64: '' };
+        }
+      } catch (_) {}
+    }
+
+    // Tải danh sách users/transactions/logs theo đúng quyền (Admin = tất cả; User = chỉ của chính mình)
+    let usersArr = [userData];
+    let txArr = [];
+    let logsArr = [];
+
+    if (userData.role === 'admin') {
+      try {
+        const [usersSnap, txSnap, logsSnap] = await Promise.all([
+          d.collection('itex_users').get(),
+          d.collection('itex_transactions').get(),
+          d.collection('itex_shuffle_logs').orderBy('createdAt', 'desc').limit(200).get()
+            .catch(() => d.collection('itex_shuffle_logs').limit(200).get()),
+        ]);
+        usersArr = usersSnap.docs.map(doc => {
+          const x = { id: doc.id, ...doc.data() };
+          delete x.password;
+          return x;
+        });
+        txArr = txSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        logsArr = logsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      } catch (err) {
+        if (err && err.code === 'permission-denied') {
+          this.pendingAdminSetup = true;
+          toast('Tài khoản đang có role Admin nhưng UID chưa khớp trong firestore.rules. Hãy vào Hồ sơ copy UID và cập nhật Rules.', 'warn');
+        }
+      }
+    } else {
+      const [txSnap, logsSnap] = await Promise.all([
+        d.collection('itex_transactions').where('userId', '==', uid).get().catch(() => ({ docs: [] })),
+        d.collection('itex_shuffle_logs').where('userId', '==', uid).get().catch(() => ({ docs: [] })),
+      ]);
+      txArr = txSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      logsArr = logsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    DB = {
+      settings: settingsData,
+      sampleExam: sampleData,
+      users: usersArr,
+      transactions: txArr,
+      shuffleLogs: logsArr,
+    };
+    saveLocalCache(DB);
+    return userData;
+  },
+
+  attachListeners(uid, role) {
+    this.detachListeners();
+    if (!this.db || !uid) return;
+    this.listeningForUid = uid;
+    this.listeningForRole = role;
+    const d = this.db;
+    const def = defaultOnlineDatabase();
+    const isAdmin = (role === 'admin' && !this.pendingAdminSetup);
+
+    const scheduleUiSync = (kind) => {
+      applyBrandTexts();
+      updateCloudStatusUI();
+      if (currentUser) {
+        const fresh = DB.users.find(u => u.id === currentUser.id);
+        if (kind === 'users' && !fresh) {
+          toast('Hồ sơ tài khoản của bạn đã bị Admin xóa.', 'error');
+          handleLogout(true);
+          return;
+        }
+        if (fresh && fresh.banned) {
+          toast('Tài khoản của bạn đã bị Admin khóa.', 'error');
+          handleLogout(true);
+          return;
+        }
+        if (fresh) currentUser = fresh;
+        updateTopbarUI();
+        renderSidebar();
+        refreshShufflerQuotaBanner();
+      }
+      if (this.autoRenderTimer) clearTimeout(this.autoRenderTimer);
+      this.autoRenderTimer = setTimeout(() => {
+        if (!currentUser) return;
+        const liveTabs = ['admin-overview', 'admin-users', 'admin-payments', 'admin-sample', 'user-history', 'user-topup', 'user-profile'];
+        if (kind === 'settings' && currentTab === 'admin-settings') {
+          if (isSafeToAutoRerender()) renderCurrentTab();
+          return;
+        }
+        if (liveTabs.includes(currentTab) && isSafeToAutoRerender()) {
+          renderCurrentTab();
+        }
+      }, 220);
+    };
+
+    this.unsubs.push(d.collection('itex_app').doc('settings').onSnapshot(snap => {
+      if (!snap.exists) return;
+      DB.settings = { ...def.settings, ...(snap.data() || {}) };
+      saveLocalCache(DB);
+      scheduleUiSync('settings');
+    }, err => console.warn('[CloudDB] settings listener:', err)));
+
+    this.unsubs.push(d.collection('itex_app').doc('sampleMeta').onSnapshot(snap => {
+      if (!snap.exists) return;
+      const incoming = { ...def.sampleExam, ...(snap.data() || {}), dataB64: '' };
+      if (sampleBytesCache.key && sampleBytesCache.key !== `${incoming.uploadedAt}_${incoming.size}`) {
+        sampleBytesCache = { key: '', bytes: null };
+      }
+      DB.sampleExam = incoming;
+      saveLocalCache(DB);
+      scheduleUiSync('sample');
+    }, err => console.warn('[CloudDB] sampleMeta listener:', err)));
+
+    if (isAdmin) {
+      this.unsubs.push(d.collection('itex_users').onSnapshot(snap => {
+        DB.users = snap.docs.map(doc => {
+          const x = { id: doc.id, ...doc.data() };
+          delete x.password;
+          return x;
+        });
+        saveLocalCache(DB);
+        scheduleUiSync('users');
+      }, err => console.warn('[CloudDB] admin users listener:', err)));
+
+      this.unsubs.push(d.collection('itex_transactions').onSnapshot(snap => {
+        DB.transactions = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        saveLocalCache(DB);
+        scheduleUiSync('tx');
+      }, err => console.warn('[CloudDB] admin tx listener:', err)));
+
+      this.unsubs.push(d.collection('itex_shuffle_logs').orderBy('createdAt', 'desc').limit(200).onSnapshot(snap => {
+        DB.shuffleLogs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        saveLocalCache(DB);
+        scheduleUiSync('logs');
+      }, err => console.warn('[CloudDB] admin logs listener:', err)));
+    } else {
+      // User thường chỉ lắng nghe đúng dữ liệu CỦA CHÍNH MÌNH (đạt chuẩn strict Firestore Rules!)
+      this.unsubs.push(d.collection('itex_users').doc(uid).onSnapshot(snap => {
+        if (!snap.exists) {
+          DB.users = [];
+          scheduleUiSync('users');
+          return;
+        }
+        const x = { id: snap.id, ...snap.data() };
+        delete x.password;
+        DB.users = [x];
+        saveLocalCache(DB);
+        scheduleUiSync('users');
+      }, err => console.warn('[CloudDB] user doc listener:', err)));
+
+      this.unsubs.push(d.collection('itex_transactions').where('userId', '==', uid).onSnapshot(snap => {
+        DB.transactions = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        saveLocalCache(DB);
+        scheduleUiSync('tx');
+      }, err => console.warn('[CloudDB] user tx listener:', err)));
+
+      this.unsubs.push(d.collection('itex_shuffle_logs').where('userId', '==', uid).onSnapshot(snap => {
+        DB.shuffleLogs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        saveLocalCache(DB);
+        scheduleUiSync('logs');
+      }, err => console.warn('[CloudDB] user logs listener:', err)));
+    }
+  },
+
+  detachListeners() {
+    if (this.autoRenderTimer) { clearTimeout(this.autoRenderTimer); this.autoRenderTimer = null; }
+    this.unsubs.forEach(fn => { try { fn(); } catch (_) {} });
+    this.unsubs = [];
+    this.listeningForUid = '';
+    this.listeningForRole = '';
+  },
+
+  async saveSettings(settingsObj) {
+    saveLocalCache(DB);
+    if (!this.isOnline()) return saveDB(DB);
+    await this.db.collection('itex_app').doc('settings').set({ ...settingsObj, updatedAt: Date.now() });
+    return true;
+  },
+
+  async saveUser(userObj) {
+    const clean = { ...userObj };
+    if (this.isOnline()) delete clean.password;
+    const idx = DB.users.findIndex(u => u.id === clean.id);
+    if (idx >= 0) DB.users[idx] = clean;
+    else DB.users.push(clean);
+    saveLocalCache(DB);
+    if (!this.isOnline()) return saveDB(DB);
+    await this.db.collection('itex_users').doc(clean.id).set(clean, { merge: true });
+    return true;
+  },
+
+  async createAuthUserAsAdmin(name, email, password, turns) {
+    const cfg = this.getConfig();
+    if (!cfg) throw new Error('Chưa có cấu hình Firebase.');
+    const secName = 'itex_admin_creator_' + Date.now();
+    const secApp = firebase.initializeApp(cfg, secName);
+    try {
+      const cred = await secApp.auth().createUserWithEmailAndPassword(email, password);
+      const newUid = cred.user.uid;
+      try { await cred.user.updateProfile({ displayName: name }); } catch (_) {}
+      const newUser = {
+        id: newUid,
+        username: email.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user',
+        name,
+        email: email.toLowerCase(),
+        role: 'user',
+        provider: email.endsWith('@gmail.com') ? 'google' : 'local',
+        avatarColor: randomColor(),
+        avatarUrl: '',
+        turnsRemaining: turns,
+        turnsUsed: 0,
+        topupCount: 0,
+        totalPaid: 0,
+        banned: false,
+        createdAt: Date.now(),
+        lastActiveAt: null,
+        online: false,
+      };
+      await this.db.collection('itex_users').doc(newUid).set(newUser);
+      await secApp.auth().signOut();
+      return newUser;
+    } finally {
+      try { await secApp.delete(); } catch (_) {}
+    }
+  },
+
+  async updateUserFields(userId, fields) {
+    const clean = { ...fields };
+    if (this.isOnline()) delete clean.password;
+    const u = DB.users.find(x => x.id === userId);
+    if (u) Object.assign(u, clean);
+    saveLocalCache(DB);
+    if (!this.isOnline()) return saveDB(DB);
+    await this.db.collection('itex_users').doc(userId).update(clean);
+    return true;
+  },
+
+  async updatePresence(userId, online) {
+    if (!userId) return;
+    const payload = { online: Boolean(online), lastActiveAt: Date.now() };
+    if (!this.isOnline()) {
+      const d = loadDB();
+      const u = d.users.find(x => x.id === userId);
+      if (u) {
+        u.online = payload.online;
+        u.lastActiveAt = payload.lastActiveAt;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch (_) {}
+      }
+      return;
+    }
+    if (!this.auth || !this.auth.currentUser) return;
+    try {
+      await this.db.collection('itex_users').doc(userId).update(payload);
+    } catch (_) {}
+  },
+
+  async fetchUserById(userId) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      return DB.users.find(u => u.id === userId) || null;
+    }
+    const doc = await this.db.collection('itex_users').doc(userId).get();
+    if (!doc.exists) return null;
+    const u = { id: doc.id, ...doc.data() };
+    delete u.password;
+    const idx = DB.users.findIndex(x => x.id === u.id);
+    if (idx >= 0) DB.users[idx] = u; else DB.users.push(u);
+    return u;
+  },
+
+  async deleteUser(userId) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      DB.users = DB.users.filter(u => u.id !== userId);
+      return saveDB(DB);
+    }
+    await this.db.collection('itex_users').doc(userId).delete();
+    DB.users = DB.users.filter(u => u.id !== userId);
+    saveLocalCache(DB);
+    return true;
+  },
+
+  async saveTransaction(txObj) {
+    const idx = DB.transactions.findIndex(t => t.id === txObj.id);
+    if (idx >= 0) DB.transactions[idx] = txObj;
+    else DB.transactions.unshift(txObj);
+    saveLocalCache(DB);
+    if (!this.isOnline()) return saveDB(DB);
+    await this.db.collection('itex_transactions').doc(txObj.id).set(txObj);
+    return true;
+  },
+
+  async resolveTransactionAtomic(txId, status) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      const tx = DB.transactions.find(t => t.id === txId);
+      if (!tx || tx.status !== 'pending') return null;
+      tx.status = status;
+      tx.resolvedAt = Date.now();
+      if (status === 'approved') {
+        const u = DB.users.find(x => x.id === tx.userId);
+        if (u) {
+          u.turnsRemaining += tx.turns;
+          u.topupCount = (u.topupCount || 0) + 1;
+          u.totalPaid = (u.totalPaid || 0) + tx.amount;
+        }
+      }
+      saveDB(DB);
+      return tx;
+    }
+
+    const d = this.db;
+    const txRef = d.collection('itex_transactions').doc(txId);
+    return await d.runTransaction(async (transaction) => {
+      const txSnap = await transaction.get(txRef);
+      if (!txSnap.exists) return null;
+      const txData = { id: txSnap.id, ...txSnap.data() };
+      if (txData.status !== 'pending') return null;
+
+      let uRef = null, uSnap = null;
+      if (status === 'approved' && txData.userId) {
+        uRef = d.collection('itex_users').doc(txData.userId);
+        uSnap = await transaction.get(uRef);
+      }
+
+      const resolvedAt = Date.now();
+      transaction.update(txRef, { status, resolvedAt });
+
+      if (status === 'approved' && uRef && uSnap && uSnap.exists) {
+        const uData = uSnap.data() || {};
+        transaction.update(uRef, {
+          turnsRemaining: (Number(uData.turnsRemaining) || 0) + (Number(txData.turns) || 0),
+          topupCount: (Number(uData.topupCount) || 0) + 1,
+          totalPaid: (Number(uData.totalPaid) || 0) + (Number(txData.amount) || 0),
+        });
+      }
+      return { ...txData, status, resolvedAt };
+    });
+  },
+
+  async recordShuffleUsage(userId, cost, logObj) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      const u = DB.users.find(x => x.id === userId);
+      if (u) {
+        if (u.role !== 'admin') u.turnsRemaining = Math.max(0, (Number(u.turnsRemaining) || 0) - cost);
+        u.turnsUsed = (Number(u.turnsUsed) || 0) + cost;
+        currentUser = u;
+      }
+      DB.shuffleLogs.unshift(logObj);
+      saveDB(DB);
+      return true;
+    }
+
+    const d = this.db;
+    const uRef = d.collection('itex_users').doc(userId);
+    const lRef = d.collection('itex_shuffle_logs').doc(logObj.id);
+    await d.runTransaction(async (transaction) => {
+      const uSnap = await transaction.get(uRef);
+      if (uSnap.exists) {
+        const uData = uSnap.data() || {};
+        if (uData.role === 'admin') {
+          transaction.update(uRef, {
+            turnsUsed: (Number(uData.turnsUsed) || 0) + cost,
+          });
+        } else {
+          const curRem = Number(uData.turnsRemaining) || 0;
+          if (curRem < cost) throw new Error('Không đủ lượt trộn đề.');
+          transaction.update(uRef, {
+            turnsRemaining: Math.max(0, curRem - cost),
+            turnsUsed: (Number(uData.turnsUsed) || 0) + cost,
+          });
+        }
+      }
+      transaction.set(lRef, logObj);
+    });
+    return true;
+  },
+
+  async saveSampleExam(name, size, dataB64) {
+    const uploadedAt = Date.now();
+    if (!this.isOnline()) {
+      DB = loadDB();
+      DB.sampleExam = { isCustom: true, name, size, chunkCount: 0, uploadedAt, downloads: 0, dataB64 };
+      sampleBytesCache = { key: `${uploadedAt}_${size}`, bytes: b64ToUint8Array(dataB64) };
+      return saveDB(DB);
+    }
+
+    const d = this.db;
+    const chunkCol = d.collection('itex_sample_chunks');
+    const oldChunks = await chunkCol.get();
+    const totalChunks = Math.ceil(dataB64.length / SAMPLE_CHUNK_SIZE);
+
+    for (let i = 0; i < totalChunks; i++) {
+      const slice = dataB64.slice(i * SAMPLE_CHUNK_SIZE, (i + 1) * SAMPLE_CHUNK_SIZE);
+      await chunkCol.doc(`chunk_${i}`).set({ index: i, data: slice });
+    }
+    for (const doc of oldChunks.docs) {
+      const m = doc.id.match(/^chunk_(\d+)$/);
+      const idx = m ? parseInt(m[1], 10) : 99999;
+      if (idx >= totalChunks) await doc.ref.delete();
+    }
+
+    const meta = { isCustom: true, name, size, chunkCount: totalChunks, uploadedAt, downloads: 0 };
+    await d.collection('itex_app').doc('sampleMeta').set(meta);
+    DB.sampleExam = { ...meta, dataB64: '' };
+    sampleBytesCache = { key: `${uploadedAt}_${size}`, bytes: b64ToUint8Array(dataB64) };
+    saveLocalCache(DB);
+    return true;
+  },
+
+  async restoreDefaultSample() {
+    const downloads = (DB.sampleExam && DB.sampleExam.downloads) || 0;
+    const meta = {
+      isCustom: false, name: DEFAULT_SAMPLE_DOCX_NAME, size: 40226,
+      chunkCount: 0, uploadedAt: Date.now(), downloads,
+    };
+    sampleBytesCache = { key: '', bytes: null };
+    if (!this.isOnline()) {
+      DB = loadDB();
+      DB.sampleExam = { ...meta, dataB64: '' };
+      return saveDB(DB);
+    }
+    const chunkCol = this.db.collection('itex_sample_chunks');
+    const oldChunks = await chunkCol.get();
+    for (const doc of oldChunks.docs) await doc.ref.delete();
+    await this.db.collection('itex_app').doc('sampleMeta').set(meta);
+    DB.sampleExam = { ...meta, dataB64: '' };
+    saveLocalCache(DB);
+    return true;
+  },
+
+  async incrementSampleDownloads() {
+    DB.sampleExam.downloads = (DB.sampleExam.downloads || 0) + 1;
+    saveLocalCache(DB);
+    if (!this.isOnline()) return saveDB(DB);
+    if (!this.auth || !this.auth.currentUser) return;
+    try {
+      await this.db.collection('itex_app').doc('sampleMeta').update({
+        downloads: firebase.firestore.FieldValue.increment(1),
+      });
+    } catch (_) {}
+  },
+
+  async fetchSampleBytes() {
+    const se = DB.sampleExam || {};
+    if (!se.isCustom) return b64ToUint8Array(DEFAULT_SAMPLE_DOCX_B64);
+
+    const cacheKey = `${se.uploadedAt}_${se.size}`;
+    if (sampleBytesCache.key === cacheKey && sampleBytesCache.bytes) {
+      return sampleBytesCache.bytes;
+    }
+
+    if (!this.isOnline()) {
+      if (se.dataB64) {
+        const bytes = b64ToUint8Array(se.dataB64);
+        sampleBytesCache = { key: cacheKey, bytes };
+        return bytes;
+      }
+      return b64ToUint8Array(DEFAULT_SAMPLE_DOCX_B64);
+    }
+
+    if (!this.auth || !this.auth.currentUser) {
+      return b64ToUint8Array(DEFAULT_SAMPLE_DOCX_B64);
+    }
+
+    const snap = await this.db.collection('itex_sample_chunks').get();
+    const parts = snap.docs
+      .map(doc => doc.data())
+      .sort((a, b) => (a.index || 0) - (b.index || 0))
+      .map(x => x.data || '');
+    const fullB64 = parts.join('');
+    if (!fullB64) throw new Error('Không tìm thấy dữ liệu file đề mẫu trên Firestore.');
+    const bytes = b64ToUint8Array(fullB64);
+    sampleBytesCache = { key: cacheKey, bytes };
+    return bytes;
+  },
+
+  async resetAll() {
+    if (!this.isOnline()) {
+      localStorage.removeItem(STORAGE_KEY);
+      DB = loadDB();
+      return true;
+    }
+    const d = this.db;
+    const def = defaultOnlineDatabase();
+    // Chỉ xóa user thường (Rules bảo vệ không cho xóa role == 'admin')
+    const uSnap = await d.collection('itex_users').get();
+    for (const doc of uSnap.docs) {
+      if ((doc.data() || {}).role !== 'admin') await doc.ref.delete();
+    }
+    for (const colName of ['itex_transactions', 'itex_shuffle_logs', 'itex_sample_chunks']) {
+      const snap = await d.collection(colName).get();
+      for (const doc of snap.docs) await doc.ref.delete();
+    }
+    await d.collection('itex_app').doc('settings').set(def.settings);
+    const { dataB64, ...metaOnly } = def.sampleExam;
+    await d.collection('itex_app').doc('sampleMeta').set(metaOnly);
+    DB.settings = def.settings;
+    DB.sampleExam = def.sampleExam;
+    DB.transactions = [];
+    DB.shuffleLogs = [];
+    DB.users = DB.users.filter(u => u.role === 'admin');
+    sampleBytesCache = { key: '', bytes: null };
+    saveLocalCache(DB);
+    return true;
+  },
+};
+
+function showBootOverlay(show, text = 'Đang kết nối dữ liệu trực tuyến...') {
+  const el = document.getElementById('boot-overlay');
+  const txt = document.getElementById('boot-overlay-text');
+  if (txt) txt.textContent = text;
+  if (el) el.classList.toggle('hidden', !show);
+}
+
+function isSafeToAutoRerender() {
+  if (document.querySelector('.modal-backdrop')) return false;
+  const active = document.activeElement;
+  if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) {
+    const content = document.getElementById('app-content');
+    if (content && content.contains(active)) return false;
+  }
+  return true;
+}
+
+function updateCloudStatusUI() {
+  const badge = document.getElementById('auth-cloud-badge');
+  if (!badge) return;
+  if (CloudDB.mode === 'online') {
+    badge.className = 'cloud-badge online';
+    badge.innerHTML = `<span class="cloud-dot"></span><span>Auth + Online • ${esc(CloudDB.projectId)}</span>`;
+    badge.title = 'Đã bật Firebase Authentication & Firestore bảo mật';
+  } else if (CloudDB.mode === 'error') {
+    badge.className = 'cloud-badge error';
+    badge.innerHTML = `<span class="cloud-dot"></span><span>Lỗi Online</span>`;
+    badge.title = CloudDB.errorMsg || 'Không thể kết nối Firebase';
+  } else {
+    badge.className = 'cloud-badge local';
+    badge.innerHTML = `<span class="cloud-dot"></span><span>Cục bộ</span>`;
+    badge.title = 'Chưa cấu hình firebase-config.js (đang lưu trong trình duyệt này)';
+  }
+}
+
+function saveLocalCache(data = DB) {
+  try {
+    const slim = CloudDB.isOnline()
+      ? { ...data, sampleExam: { ...(data.sampleExam || {}), dataB64: '' } }
+      : data;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+  } catch (_) {}
+}
+
 let currentUser = null;
 let currentTab = '';
 let currentLang = 'vi';
@@ -1715,7 +2626,7 @@ function initBroadcast() {
     if ('BroadcastChannel' in window) {
       broadcastChannel = new BroadcastChannel('itex_realtime_channel');
       broadcastChannel.onmessage = (ev) => {
-        if (ev.data && ev.data.type === 'db_updated') {
+        if (ev.data && ev.data.type === 'db_updated' && !CloudDB.isOnline()) {
           DB = loadDB();
           if (currentUser) {
             const fresh = DB.users.find(u => u.id === currentUser.id);
@@ -1737,7 +2648,7 @@ function initBroadcast() {
   } catch (_) {}
 
   window.addEventListener('storage', (ev) => {
-    if (ev.key === STORAGE_KEY) {
+    if (ev.key === STORAGE_KEY && !CloudDB.isOnline()) {
       DB = loadDB();
       if (currentUser) {
         const fresh = DB.users.find(u => u.id === currentUser.id);
@@ -1759,25 +2670,16 @@ function isUserOnline(u) {
 function startPresenceHeartbeat() {
   stopPresenceHeartbeat();
   const beat = () => {
-    if (!currentUser) return;
-    DB = loadDB();
-    const u = DB.users.find(x => x.id === currentUser.id);
-    if (u) {
-      u.online = true;
-      u.lastActiveAt = Date.now();
-      currentUser = u;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
-      } catch (_) {}
-    }
+    if (!currentUser || document.hidden) return;
+    CloudDB.updatePresence(currentUser.id, true);
   };
   beat();
-  heartbeatTimer = setInterval(beat, 6000);
+  heartbeatTimer = setInterval(beat, 15000);
   presenceRefreshTimer = setInterval(() => {
-    if (currentUser && currentUser.role === 'admin' && (currentTab === 'admin-overview' || currentTab === 'admin-users')) {
+    if (currentUser && currentUser.role === 'admin' && (currentTab === 'admin-overview' || currentTab === 'admin-users') && isSafeToAutoRerender()) {
       renderCurrentTab();
     }
-  }, 12000);
+  }, 15000);
 }
 
 function stopPresenceHeartbeat() {
@@ -1785,14 +2687,14 @@ function stopPresenceHeartbeat() {
   if (presenceRefreshTimer) { clearInterval(presenceRefreshTimer); presenceRefreshTimer = null; }
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (!currentUser) return;
+  if (!document.hidden) CloudDB.updatePresence(currentUser.id, true);
+});
+
 window.addEventListener('beforeunload', () => {
   if (currentUser) {
-    try {
-      const d = loadDB();
-      const u = d.users.find(x => x.id === currentUser.id);
-      if (u) { u.online = false; u.lastActiveAt = Date.now(); }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
-    } catch (_) {}
+    CloudDB.updatePresence(currentUser.id, false);
   }
 });
 
@@ -1923,7 +2825,7 @@ function fileToBase64(file) {
   });
 }
 
-function compressImageToDataUrl(file, maxSize = 560) {
+function compressImageToDataUrl(file, maxSize = 480) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -1940,7 +2842,11 @@ function compressImageToDataUrl(file, maxSize = 560) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/png', 0.92));
+        // Ưu tiên PNG nét cho QR chụp màn hình, tự nén JPEG nếu file quá lớn để vừa Firestore 1MB
+        let out = canvas.toDataURL('image/png');
+        if (out.length > 160000) out = canvas.toDataURL('image/jpeg', 0.86);
+        if (out.length > 220000) out = canvas.toDataURL('image/jpeg', 0.72);
+        resolve(out);
       };
       img.onerror = reject;
       img.src = reader.result;
@@ -1964,20 +2870,17 @@ function buildQrImageUrl(amount, memo) {
   return `https://img.vietqr.io/image/${bank}-${acc}-compact2.png?amount=${amt}&addInfo=${info}&accountName=${name}`;
 }
 
-function getActiveSampleBytes() {
-  if (DB.sampleExam.isCustom && DB.sampleExam.dataB64) {
-    return b64ToUint8Array(DB.sampleExam.dataB64);
-  }
-  return b64ToUint8Array(DEFAULT_SAMPLE_DOCX_B64);
+async function getActiveSampleBytes() {
+  return await CloudDB.fetchSampleBytes();
 }
 
-function downloadSampleDocx() {
+async function downloadSampleDocx() {
   try {
-    const bytes = getActiveSampleBytes();
+    toast('Đang chuẩn bị file đề mẫu...', 'info');
+    const bytes = await getActiveSampleBytes();
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     downloadBlob(blob, DB.sampleExam.name || DEFAULT_SAMPLE_DOCX_NAME);
-    DB.sampleExam.downloads = (DB.sampleExam.downloads || 0) + 1;
-    saveDB();
+    await CloudDB.incrementSampleDownloads();
     toast(`Đang tải đề mẫu: ${DB.sampleExam.name || DEFAULT_SAMPLE_DOCX_NAME}`, 'success');
     if (currentUser && currentUser.role === 'admin' && currentTab === 'admin-sample') renderCurrentTab();
   } catch (e) {
@@ -2886,7 +3789,7 @@ const WordEngine = (function () {
 
 
 // =====================================================================
-// AUTHENTICATION & ĐA NGÔN NGỮ TRANG ĐĂNG NHẬP
+// AUTHENTICATION v4 (FIREBASE AUTH THẬT: GOOGLE & EMAIL/PASSWORD) & ĐA NGÔN NGỮ
 // =====================================================================
 const AUTH_I18N = {
   vi: {
@@ -2966,7 +3869,10 @@ function switchAuthMode(mode) {
   ['login', 'register', 'forgot'].forEach(m => {
     document.getElementById(`auth-form-${m}`).classList.toggle('hidden', m !== mode);
   });
-  document.getElementById('reg-free-turns').textContent = DB.settings.defaultFreeTurns;
+  const el = document.getElementById('reg-free-turns');
+  if (el) el.textContent = DB.settings.defaultFreeTurns;
+  const fbox = document.getElementById('forgot-contact-info');
+  if (fbox && mode !== 'forgot') fbox.style.display = 'none';
 }
 
 function persistSession(userId, remember) {
@@ -2979,9 +3885,34 @@ function persistSession(userId, remember) {
   }
 }
 
+async function enterWithFirebaseUser(authUser, preferredName = '') {
+  if (!authUser || activeAuthUid === authUser.uid) return;
+  activeAuthUid = authUser.uid;
+  showBootOverlay(true, 'Đang tải thông tin tài khoản...');
+  try {
+    const userDoc = await CloudDB.hydrateForSignedInUser(authUser, preferredName);
+    if (userDoc.banned) {
+      toast('Tài khoản của bạn đã bị Admin tạm khóa.', 'error');
+      await handleLogout(false);
+      return;
+    }
+    CloudDB.attachListeners(userDoc.id, userDoc.role);
+    enterApp(userDoc);
+    if (CloudDB.pendingAdminSetup) {
+      toast('Cần thêm UID của bạn vào firestore.rules để kích hoạt toàn quyền Admin!', 'warn');
+    }
+  } catch (e) {
+    activeAuthUid = '';
+    console.error('[iTeX] enterWithFirebaseUser failed:', e);
+    toast('Không tải được hồ sơ tài khoản: ' + CloudDB.translateError(e), 'error');
+    try { await CloudDB.auth.signOut(); } catch (_) {}
+  } finally {
+    showBootOverlay(false);
+  }
+}
+
 function enterApp(user) {
-  DB = loadDB();
-  const target = DB.users.find(u => u.id === user.id);
+  const target = DB.users.find(u => u.id === user.id) || user;
   if (!target) return;
   if (target.banned) {
     toast('Tài khoản của bạn đang bị tạm khóa. Vui lòng liên hệ Admin.', 'error');
@@ -2989,8 +3920,8 @@ function enterApp(user) {
   }
   target.online = true;
   target.lastActiveAt = Date.now();
-  saveDB();
   currentUser = target;
+  CloudDB.updatePresence(target.id, true);
   startPresenceHeartbeat();
 
   document.getElementById('view-auth').classList.add('hidden');
@@ -2998,85 +3929,142 @@ function enterApp(user) {
 
   currentTab = target.role === 'admin' ? 'admin-overview' : 'user-shuffle';
   applyBrandTexts();
-  ensureGsiLoaded();
   renderSidebar();
   updateTopbarUI();
   renderCurrentTab();
 }
 
-function handleLogin(ev) {
+async function handleLogin(ev) {
   ev.preventDefault();
-  DB = loadDB();
-  const ident = document.getElementById('login-identifier').value.trim().toLowerCase();
-  const pass = document.getElementById('login-password').value;
-  const remember = document.getElementById('login-remember').checked;
+  const btn = document.getElementById('btn-login-submit');
+  if (btn) btn.disabled = true;
+  try {
+    const rawIdent = document.getElementById('login-identifier').value.trim();
+    const ident = rawIdent.toLowerCase();
+    const pass = document.getElementById('login-password').value;
+    const remember = document.getElementById('login-remember').checked;
 
-  const user = DB.users.find(u =>
-    (u.username && u.username.toLowerCase() === ident) ||
-    (u.email && u.email.toLowerCase() === ident)
-  );
-  if (!user || user.password !== pass) {
-    toast('Tên đăng nhập/Email hoặc mật khẩu không chính xác!', 'error');
-    return false;
+    if (CloudDB.isAuthReady()) {
+      await CloudDB.setAuthPersistence(remember);
+      // Gõ "admin" không có @ sẽ tự ánh xạ sang ITEX_ADMIN_EMAIL trong firebase-config.js
+      const loginEmail = ident.includes('@')
+        ? ident
+        : (ident === 'admin' ? getConfiguredAdminEmail() : '');
+      if (!loginEmail) {
+        toast('Vui lòng nhập đầy đủ địa chỉ Email (hoặc gõ "admin" cho tài khoản quản trị).', 'warn');
+        return false;
+      }
+      const cred = await CloudDB.auth.signInWithEmailAndPassword(loginEmail, pass);
+      toast(`Đăng nhập thành công!`, 'success');
+      await enterWithFirebaseUser(cred.user);
+      return false;
+    }
+
+    // Chế độ Cục bộ (khi chưa cấu hình Firebase)
+    DB = loadDB();
+    const user = DB.users.find(u =>
+      (u.username && u.username.toLowerCase() === ident) ||
+      (u.email && u.email.toLowerCase() === ident)
+    );
+    if (!user || user.password !== pass) {
+      toast('Tên đăng nhập/Email hoặc mật khẩu không chính xác!', 'error');
+      return false;
+    }
+    if (user.banned) {
+      toast('Tài khoản đã bị khóa! Vui lòng liên hệ Admin.', 'error');
+      return false;
+    }
+    persistSession(user.id, remember);
+    toast(`Chào mừng ${user.name} quay trở lại!`, 'success');
+    enterApp(user);
+  } catch (e) {
+    toast('Lỗi đăng nhập: ' + CloudDB.translateError(e), 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
-  if (user.banned) {
-    toast('Tài khoản đã bị khóa! Vui lòng liên hệ Admin.', 'error');
-    return false;
-  }
-  persistSession(user.id, remember);
-  toast(`Chào mừng ${user.name} quay trở lại!`, 'success');
-  enterApp(user);
   return false;
 }
 
-function handleRegister(ev) {
+async function handleRegister(ev) {
   ev.preventDefault();
-  DB = loadDB();
-  const name = document.getElementById('reg-name').value.trim();
-  const email = document.getElementById('reg-email').value.trim().toLowerCase();
-  const password = document.getElementById('reg-password').value;
+  try {
+    const name = document.getElementById('reg-name').value.trim();
+    const email = document.getElementById('reg-email').value.trim().toLowerCase();
+    const password = document.getElementById('reg-password').value;
 
-  if (!email.includes('@')) {
-    toast('Vui lòng nhập địa chỉ email hợp lệ!', 'warn');
-    return false;
-  }
-  if (DB.users.some(u => u.email.toLowerCase() === email)) {
-    toast('Email này đã tồn tại! Vui lòng đăng nhập.', 'warn');
-    return false;
-  }
+    if (!email.includes('@')) {
+      toast('Vui lòng nhập địa chỉ email hợp lệ!', 'warn');
+      return false;
+    }
+    if (password.length < 6) {
+      toast('Mật khẩu phải có tối thiểu 6 ký tự!', 'warn');
+      return false;
+    }
 
-  const newUser = {
-    id: 'u_' + Date.now(),
-    username: email.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
-    name,
-    email,
-    password,
-    role: 'user',
-    provider: 'local',
-    avatarColor: randomColor(),
-    avatarUrl: '',
-    turnsRemaining: DB.settings.defaultFreeTurns,
-    turnsUsed: 0,
-    topupCount: 0,
-    totalPaid: 0,
-    banned: false,
-    createdAt: Date.now(),
-    lastActiveAt: Date.now(),
-    online: true,
-  };
-  DB.users.push(newUser);
-  saveDB();
-  persistSession(newUser.id, true);
-  toast(`Đăng ký thành công! Bạn được tặng ${DB.settings.defaultFreeTurns} lượt trộn đề miễn phí.`, 'success');
-  enterApp(newUser);
+    if (CloudDB.isAuthReady()) {
+      await CloudDB.setAuthPersistence(true);
+      const cred = await CloudDB.auth.createUserWithEmailAndPassword(email, password);
+      try { await cred.user.updateProfile({ displayName: name }); } catch (_) {}
+      toast('Đăng ký tài khoản thành công!', 'success');
+      await enterWithFirebaseUser(cred.user, name);
+      return false;
+    }
+
+    // Chế độ Cục bộ
+    DB = loadDB();
+    if (DB.users.some(u => u.email.toLowerCase() === email)) {
+      toast('Email này đã tồn tại! Vui lòng đăng nhập.', 'warn');
+      return false;
+    }
+    const newUser = {
+      id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      username: email.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
+      name, email, password, role: 'user', provider: 'local',
+      avatarColor: randomColor(), avatarUrl: '',
+      turnsRemaining: DB.settings.defaultFreeTurns, turnsUsed: 0,
+      topupCount: 0, totalPaid: 0, banned: false,
+      createdAt: Date.now(), lastActiveAt: Date.now(), online: true,
+    };
+    DB.users.push(newUser);
+    saveDB();
+    persistSession(newUser.id, true);
+    toast(`Đăng ký thành công! Bạn được tặng ${DB.settings.defaultFreeTurns} lượt trộn đề miễn phí.`, 'success');
+    enterApp(newUser);
+  } catch (e) {
+    toast('Lỗi đăng ký tài khoản: ' + CloudDB.translateError(e), 'error');
+  }
   return false;
 }
 
-function handleForgot(ev) {
+async function handleForgot(ev) {
   ev.preventDefault();
-  const email = document.getElementById('forgot-email').value.trim();
+  const email = document.getElementById('forgot-email').value.trim().toLowerCase();
   const box = document.getElementById('forgot-contact-info');
   const s = DB.settings;
+
+  if (CloudDB.isAuthReady()) {
+    const btn = document.getElementById('btn-forgot-submit');
+    if (btn) btn.disabled = true;
+    try {
+      await CloudDB.auth.sendPasswordResetEmail(email);
+      box.className = 'alert-box alert-success';
+      box.style.display = 'flex';
+      box.innerHTML = `${ICONS.check}<div>
+        <strong>Đã gửi email đặt lại mật khẩu tới ${esc(email)}!</strong><br/>
+        Vui lòng kiểm tra hộp thư đến (hoặc mục Spam / Thư rác) và bấm liên kết để tạo mật khẩu mới.
+      </div>`;
+      toast('Đã gửi email đặt lại mật khẩu!', 'success');
+    } catch (e) {
+      box.className = 'alert-box alert-danger';
+      box.style.display = 'flex';
+      box.innerHTML = `${ICONS.alert}<div>${esc(CloudDB.translateError(e))}</div>`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    return false;
+  }
+
+  box.className = 'alert-box alert-info';
   box.style.display = 'flex';
   box.innerHTML = `${ICONS.alert}<div>
     <strong>Đã ghi nhận yêu cầu cho ${esc(email)}</strong><br/>
@@ -3086,33 +4074,28 @@ function handleForgot(ev) {
   return false;
 }
 
-
-function ensureGsiLoaded() {
-  if (!DB.settings.googleClientId) return;
-  if (document.getElementById('google-gsi-sdk')) return;
-  const sc = document.createElement('script');
-  sc.id = 'google-gsi-sdk';
-  sc.src = 'https://accounts.google.com/gsi/client';
-  sc.async = true; sc.defer = true;
-  document.head.appendChild(sc);
-}
-
-function openGoogleSignIn() {
-  // Nếu Admin đã cấu hình Google OAuth Client ID thật -> ưu tiên dùng Google Identity Services
-  if (DB.settings.googleClientId && window.google && window.google.accounts && window.google.accounts.id) {
+async function openGoogleSignIn() {
+  // Khi đã bật Firebase Online -> Đăng nhập Google OAuth thật qua Firebase Auth Popup!
+  if (CloudDB.isAuthReady()) {
     try {
-      window.google.accounts.id.initialize({
-        client_id: DB.settings.googleClientId,
-        callback: (resp) => handleGoogleCredential(resp.credential),
-      });
-      window.google.accounts.id.prompt();
-      return;
+      await CloudDB.setAuthPersistence(true);
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const cred = await CloudDB.auth.signInWithPopup(provider);
+      toast(`Đăng nhập Google thành công: ${cred.user.email}`, 'success');
+      await enterWithFirebaseUser(cred.user);
     } catch (e) {
-      toast('Không mở được Google OAuth, chuyển sang đăng nhập Gmail nhanh.', 'warn');
+      const code = (e && e.code) || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        toast('Đã hủy đăng nhập Google.', 'info');
+      } else {
+        toast(CloudDB.translateError(e), 'error');
+      }
     }
+    return;
   }
 
-  // Modal đăng nhập Gmail nhanh & mượt (tương thích 100% GitHub Pages không cần Backend)
+  // Fallback chỉ dùng ở chế độ Cục bộ (khi firebase-config.js == null)
   const existingGmailUsers = DB.users.filter(u => u.role === 'user' && u.email.endsWith('@gmail.com'));
   const quickList = existingGmailUsers.slice(0, 4).map(u => `
     <button type="button" data-email="${esc(u.email)}" data-name="${esc(u.name)}" onclick="signInWithGmailData(this.dataset.email, this.dataset.name, '')" style="width:100%;display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:8px;text-align:left;" onmouseover="this.style.background='#f2f8f5'" onmouseout="this.style.background='#fff'">
@@ -3125,13 +4108,12 @@ function openGoogleSignIn() {
     </button>
   `).join('');
 
-  showModal('Tiếp tục với tài khoản Google (Gmail)', `
+  showModal('Tiếp tục với Gmail (chế độ cục bộ)', `
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
-      Đăng nhập nhanh bằng địa chỉ Gmail của bạn. Tài khoản mới sẽ tự động nhận ngay <b>${DB.settings.defaultFreeTurns} lượt trộn đề miễn phí</b>.
+      Bạn đang chạy offline/cục bộ nên có thể chọn hoặc nhập Gmail nhanh để dùng thử. Khi kết nối Firebase Auth, nút này sẽ tự mở cửa sổ Google chính thức.
     </p>
     ${quickList ? `<div style="margin-bottom:14px;"><div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Chọn tài khoản đã có</div>${quickList}</div>` : ''}
     <div style="border-top:1px solid var(--border);padding-top:14px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;">Hoặc đăng nhập Gmail mới</div>
       <div class="form-group">
         <label class="form-label">Địa chỉ Gmail</label>
         <input type="email" class="field-input" id="g-email" placeholder="giaovien@gmail.com" />
@@ -3140,7 +4122,6 @@ function openGoogleSignIn() {
         <label class="form-label">Họ và tên hiển thị</label>
         <input type="text" class="field-input" id="g-name" placeholder="VD: Cô Nguyễn Lan Hương" />
       </div>
-      ${!DB.settings.googleClientId ? `<p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">Mẹo: Admin có thể nhập <b>Google OAuth Client ID</b> trong Cài đặt để bật cửa sổ xác thực Google thật.</p>` : ''}
     </div>
   `, `
     <button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button>
@@ -3155,51 +4136,33 @@ function submitGmailModal() {
     toast('Vui lòng nhập địa chỉ Gmail hợp lệ!', 'warn');
     return;
   }
-  if (!email.endsWith('@gmail.com')) {
-    toast('Khuyến nghị sử dụng địa chỉ @gmail.com!', 'info');
-  }
   signInWithGmailData(email, name || email.split('@')[0], '');
 }
 
-function handleGoogleCredential(jwt) {
-  try {
-    const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    signInWithGmailData(payload.email.toLowerCase(), payload.name || payload.email, payload.picture || '');
-  } catch (e) {
-    toast('Không đọc được thông tin từ Google Sign-In.', 'error');
-  }
-}
-
-function signInWithGmailData(email, name, pictureUrl) {
+async function signInWithGmailData(email, name, pictureUrl) {
   DB = loadDB();
-  let user = DB.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  const cleanEmail = email.toLowerCase();
+  let user = DB.users.find(u => u.email.toLowerCase() === cleanEmail);
   if (!user) {
     user = {
-      id: 'u_' + Date.now(),
-      username: email.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
-      name: name || email.split('@')[0],
-      email: email.toLowerCase(),
+      id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      username: cleanEmail.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
+      name: name || cleanEmail.split('@')[0],
+      email: cleanEmail,
       password: Math.random().toString(36).slice(2, 10),
       role: 'user',
       provider: 'google',
       avatarColor: randomColor(),
       avatarUrl: pictureUrl || '',
       turnsRemaining: DB.settings.defaultFreeTurns,
-      turnsUsed: 0,
-      topupCount: 0,
-      totalPaid: 0,
-      banned: false,
-      createdAt: Date.now(),
-      lastActiveAt: Date.now(),
-      online: true,
+      turnsUsed: 0, topupCount: 0, totalPaid: 0, banned: false,
+      createdAt: Date.now(), lastActiveAt: Date.now(), online: true,
     };
     DB.users.push(user);
     saveDB();
     toast(`Tạo tài khoản Gmail thành công! Tặng bạn ${DB.settings.defaultFreeTurns} lượt miễn phí.`, 'success');
   } else {
     if (user.banned) { toast('Tài khoản Gmail này đã bị khóa!', 'error'); return; }
-    if (pictureUrl) user.avatarUrl = pictureUrl;
-    saveDB();
     toast(`Đăng nhập thành công với ${user.email}`, 'success');
   }
   closeModal();
@@ -3207,21 +4170,27 @@ function signInWithGmailData(email, name, pictureUrl) {
   enterApp(user);
 }
 
-function handleLogout() {
+async function handleLogout(forceSkipRemote = false) {
   stopPresenceHeartbeat();
-  if (currentUser) {
-    DB = loadDB();
-    const u = DB.users.find(x => x.id === currentUser.id);
-    if (u) { u.online = false; u.lastActiveAt = Date.now(); saveDB(); }
+  const uid = currentUser ? currentUser.id : '';
+  if (uid && !forceSkipRemote) {
+    try { await CloudDB.updatePresence(uid, false); } catch (_) {}
   }
+  CloudDB.detachListeners();
+  if (CloudDB.isAuthReady()) {
+    try { await CloudDB.auth.signOut(); } catch (_) {}
+  }
+  activeAuthUid = '';
   currentUser = null;
+  CloudDB.pendingAdminSetup = false;
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById('view-app').classList.add('hidden');
   document.getElementById('view-auth').classList.remove('hidden');
   document.getElementById('login-password').value = '';
   switchAuthMode('login');
-  toast('Đã đăng xuất an toàn.', 'info');
+  updateCloudStatusUI();
+  if (!forceSkipRemote) toast('Đã đăng xuất an toàn.', 'info');
 }
 
 function openSupportModal() {
@@ -3400,7 +4369,7 @@ const TAB_TITLES = {
 };
 
 function renderCurrentTab() {
-  DB = loadDB();
+  if (!CloudDB.isOnline()) DB = loadDB();
   if (currentUser) {
     const fresh = DB.users.find(u => u.id === currentUser.id);
     if (fresh) currentUser = fresh;
@@ -3430,45 +4399,54 @@ function renderCurrentTab() {
 // =====================================================================
 // VIEW: TRỘN ĐỀ WORD (.DOCX) — FULL TÍNH NĂNG NHƯ CODE PYTHON
 // =====================================================================
+
+function buildQuotaBannerHtml() {
+  if (!currentUser || currentUser.role === 'admin') return '';
+  const s = DB.settings;
+  if (currentUser.turnsRemaining <= 0) {
+    return `<div class="alert-box alert-danger" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div style="display:flex;gap:10px;align-items:center;">${ICONS.alert}<div><strong>Bạn đã dùng hết ${s.defaultFreeTurns} lượt trộn đề miễn phí!</strong><br/>${esc(s.limitWarningMessage)}</div></div>
+      <button type="button" class="btn-primary btn-sm" onclick="openPaymentModal(true)">${ICONS.qr} Quét QR nạp lượt (${formatVND(s.unitPrice)}/lượt)</button>
+    </div>`;
+  } else if (currentUser.turnsRemaining <= 3) {
+    return `<div class="alert-box alert-warn" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div style="display:flex;gap:10px;align-items:center;">${ICONS.alert}<div>Bạn chỉ còn <strong>${currentUser.turnsRemaining} lượt trộn đề</strong>. Nạp thêm sớm để không gián đoạn công việc!</div></div>
+      <button type="button" class="btn-warning btn-sm" onclick="openPaymentModal(false)">${ICONS.qr} Nạp thêm lượt</button>
+    </div>`;
+  }
+  return `<div class="alert-box alert-success" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+    <div style="display:flex;gap:10px;align-items:center;">${ICONS.check}<div>Bạn đang có <strong>${currentUser.turnsRemaining} lượt trộn đề khả dụng</strong> (mặc định tặng ${s.defaultFreeTurns} lượt miễn phí khi đăng ký).</div></div>
+    <span style="font-size:12px;font-weight:700;color:#065f46;">Đơn giá mua thêm: ${formatVND(s.unitPrice)}/lượt</span>
+  </div>`;
+}
+
+
+function buildPendingAdminBannerHtml() {
+  const uid = esc((currentUser && currentUser.id) || (CloudDB.auth && CloudDB.auth.currentUser && CloudDB.auth.currentUser.uid) || '');
+  return `<div class="alert-box alert-warn" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <strong>⚠ Cần kích hoạt quyền Admin trong Firebase Firestore Rules!</strong><br/>
+      UID tài khoản hiện tại của bạn: <code>${uid}</code>. Hãy dán UID này vào <code>firestore.rules</code> rồi nhấn <b>Publish</b>, sau đó tải lại trang (F5).
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button type="button" class="btn-secondary btn-xs" data-uid="${uid}" onclick="copyText(this.dataset.uid,'Đã sao chép UID!')">Copy UID</button>
+      <button type="button" class="btn-primary btn-xs" onclick="openFirestoreRulesModal()">Lấy mã firestore.rules</button>
+    </div>
+  </div>`;
+}
+
+function refreshShufflerQuotaBanner() {
+  const el = document.getElementById('shuffler-quota-banner');
+  if (el) el.innerHTML = buildQuotaBannerHtml();
+}
+
 function renderShufflerView() {
   const isAdmin = currentUser.role === 'admin';
   const s = DB.settings;
   const st = shufflerState;
   const stats = st.stats || { trac_nghiem: 0, dung_sai: 0, tra_loi_ngan: 0, tu_luan: 0, tong: 0 };
   const warnCount = st.warnings ? st.warnings.length : 0;
-
-  let quotaBanner = '';
-  if (!isAdmin) {
-    if (currentUser.turnsRemaining <= 0) {
-      quotaBanner = `
-        <div class="alert-box alert-danger" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
-          <div style="display:flex;gap:10px;align-items:center;">
-            ${ICONS.alert}
-            <div><strong>Bạn đã dùng hết ${s.defaultFreeTurns} lượt trộn đề miễn phí!</strong><br/>${esc(s.limitWarningMessage)}</div>
-          </div>
-          <button type="button" class="btn-primary btn-sm" onclick="openPaymentModal(true)">${ICONS.qr} Quét QR nạp lượt (${formatVND(s.unitPrice)}/lượt)</button>
-        </div>`;
-    } else if (currentUser.turnsRemaining <= 3) {
-      quotaBanner = `
-        <div class="alert-box alert-warn" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
-          <div style="display:flex;gap:10px;align-items:center;">
-            ${ICONS.alert}
-            <div>Bạn chỉ còn <strong>${currentUser.turnsRemaining} lượt trộn đề</strong>. Nạp thêm sớm để không gián đoạn công việc!</div>
-          </div>
-          <button type="button" class="btn-warning btn-sm" onclick="openPaymentModal(false)">${ICONS.qr} Nạp thêm lượt</button>
-        </div>`;
-    } else {
-      const pct = Math.min(100, Math.round((currentUser.turnsRemaining / Math.max(s.defaultFreeTurns, currentUser.turnsRemaining)) * 100));
-      quotaBanner = `
-        <div class="alert-box alert-success" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
-          <div style="display:flex;gap:10px;align-items:center;">
-            ${ICONS.check}
-            <div>Bạn đang có <strong>${currentUser.turnsRemaining} lượt trộn đề khả dụng</strong> (mặc định tặng ${s.defaultFreeTurns} lượt miễn phí khi đăng ký).</div>
-          </div>
-          <span style="font-size:12px;font-weight:700;color:#065f46;">Đơn giá mua thêm: ${formatVND(s.unitPrice)}/lượt</span>
-        </div>`;
-    }
-  }
+  const quotaBanner = buildQuotaBannerHtml() + (CloudDB.pendingAdminSetup ? buildPendingAdminBannerHtml() : '');
 
   const logHtml = st.logs.length
     ? st.logs.map(l => `<div class="log-line log-${l.level}">${esc(l.msg)}</div>`).join('')
@@ -3477,7 +4455,7 @@ function renderShufflerView() {
   const resultHtml = st.result ? renderShuffleResultsHtml(st.result) : '';
 
   return `
-    ${quotaBanner}
+    <div id="shuffler-quota-banner">${quotaBanner}</div>
 
     <!-- 1. CHỌN FILE ĐỀ GỐC -->
     <div class="panel-card">
@@ -3689,7 +4667,7 @@ async function processSelectedDocxFile(file) {
 
 async function loadSampleIntoShuffler() {
   try {
-    const bytes = getActiveSampleBytes();
+    const bytes = await getActiveSampleBytes();
     shufflerState.fileName = DB.sampleExam.name || DEFAULT_SAMPLE_DOCX_NAME;
     shufflerState.fileSize = bytes.byteLength;
     shufflerState.arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -3758,9 +4736,14 @@ async function runGenerateTests() {
   const codes = Array.from(new Set(rawCodes));
   if (codes.length < rawCodes.length) pushLog('Đã tự động loại bỏ các mã đề bị nhập trùng lặp.', 'warn');
 
-  // Kiểm tra hạn mức lượt người dùng (trừ Admin)
-  DB = loadDB();
-  const liveUser = DB.users.find(u => u.id === currentUser.id);
+  // Kiểm tra hạn mức lượt người dùng (lấy trực tiếp từ Online nếu đã kết nối Firebase)
+  const liveUser = await CloudDB.fetchUserById(currentUser.id);
+  if (!liveUser || liveUser.banned) {
+    toast('Tài khoản không hợp lệ hoặc đã bị khóa.', 'error');
+    handleLogout(true);
+    return;
+  }
+  currentUser = liveUser;
   const cost = liveUser.role === 'admin' ? 0 : (DB.settings.deductMode === 'per_code' ? codes.length : 1);
   if (liveUser.role !== 'admin' && liveUser.turnsRemaining < cost) {
     openPaymentModal(true);
@@ -3825,16 +4808,9 @@ async function runGenerateTests() {
     });
 
     shufflerState.result = result;
-    // Trừ lượt & ghi log lịch sử
-    DB = loadDB();
-    const u = DB.users.find(x => x.id === currentUser.id);
-    if (u) {
-      if (u.role !== 'admin') u.turnsRemaining = Math.max(0, u.turnsRemaining - cost);
-      u.turnsUsed = (u.turnsUsed || 0) + cost;
-      currentUser = u;
-    }
-    DB.shuffleLogs.unshift({
-      id: 'sh_' + Date.now(),
+    // Trừ lượt & ghi log lịch sử (đồng bộ nguyên tử lên Firebase)
+    const logObj = {
+      id: 'sh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       userId: currentUser.id,
       userName: currentUser.name,
       userEmail: currentUser.email,
@@ -3843,8 +4819,10 @@ async function runGenerateTests() {
       totalQuestions: parsedFresh.stats.tong,
       cost,
       createdAt: Date.now(),
-    });
-    saveDB();
+    };
+    await CloudDB.recordShuffleUsage(currentUser.id, cost, logObj);
+    const updatedUser = await CloudDB.fetchUserById(currentUser.id);
+    if (updatedUser) currentUser = updatedUser;
     updateTopbarUI();
     renderSidebar();
 
@@ -4058,32 +5036,34 @@ function updateModalPayCalc() {
   if (img) img.src = buildQrImageUrl(amount, memo);
 }
 
-function submitPaymentRequest(prefix = 'modal') {
-  const qtyEl = document.getElementById(prefix === 'inline' ? 'inline-pay-qty' : 'modal-pay-qty');
-  const noteEl = document.getElementById(prefix === 'inline' ? 'inline-pay-note' : 'modal-pay-note');
-  const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
-  const s = DB.settings;
-  const memo = `${s.transferPrefix || 'ITEX'} ${makeCode(currentUser)} ${qty}L`;
-  const tx = {
-    id: 'tx_' + Date.now(),
-    userId: currentUser.id,
-    userName: currentUser.name,
-    userEmail: currentUser.email,
-    turns: qty,
-    unitPrice: s.unitPrice,
-    amount: qty * s.unitPrice,
-    memo,
-    note: (noteEl ? noteEl.value.trim() : '') || 'Đã chuyển khoản qua QR',
-    status: 'pending',
-    createdAt: Date.now(),
-    resolvedAt: null,
-  };
-  DB = loadDB();
-  DB.transactions.unshift(tx);
-  saveDB();
-  closeModal();
-  toast('Đã gửi yêu cầu xác nhận! Admin sẽ duyệt và cộng lượt cho bạn sớm nhất.', 'success');
-  if (currentTab === 'user-topup') renderCurrentTab();
+async function submitPaymentRequest(prefix = 'modal') {
+  try {
+    const qtyEl = document.getElementById(prefix === 'inline' ? 'inline-pay-qty' : 'modal-pay-qty');
+    const noteEl = document.getElementById(prefix === 'inline' ? 'inline-pay-note' : 'modal-pay-note');
+    const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
+    const s = DB.settings;
+    const memo = `${s.transferPrefix || 'ITEX'} ${makeCode(currentUser)} ${qty}L`;
+    const tx = {
+      id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      userId: currentUser.id,
+      userName: currentUser.name,
+      userEmail: currentUser.email,
+      turns: qty,
+      unitPrice: s.unitPrice,
+      amount: qty * s.unitPrice,
+      memo,
+      note: (noteEl ? noteEl.value.trim() : '') || 'Đã chuyển khoản qua QR',
+      status: 'pending',
+      createdAt: Date.now(),
+      resolvedAt: null,
+    };
+    await CloudDB.saveTransaction(tx);
+    closeModal();
+    toast('Đã gửi yêu cầu xác nhận! Admin sẽ duyệt và cộng lượt cho bạn sớm nhất.', 'success');
+    if (currentTab === 'user-topup') renderCurrentTab();
+  } catch (e) {
+    toast('Không thể gửi yêu cầu: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
 // =====================================================================
@@ -4223,29 +5203,45 @@ function renderUserGuide() {
 
 function renderUserProfile() {
   const u = currentUser;
+  const authU = CloudDB.isAuthReady() ? CloudDB.auth.currentUser : null;
+  const isGoogleAuth = authU ? (authU.providerData || []).some(p => p && p.providerId === 'google.com') : (u.provider === 'google');
+  const hasPassProvider = authU ? (authU.providerData || []).some(p => p && p.providerId === 'password') : true;
+
   return `
+    ${CloudDB.pendingAdminSetup ? buildPendingAdminBannerHtml() : ''}
     <div class="grid-2" style="align-items:start;">
       <div class="panel-card">
         <div class="panel-header"><div class="panel-title">Thông tin cá nhân</div></div>
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
           <div class="avatar-circle" style="width:58px;height:58px;font-size:20px;background:${esc(u.avatarColor || '#0f8f5c')};">
             ${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt=""/>` : esc(initials(u.name))}
           </div>
           <div>
             <strong style="font-size:17px;">${esc(u.name)}</strong>
             <div style="font-size:13px;color:var(--text-secondary);">${esc(u.email)}</div>
-            <span class="badge badge-green" style="margin-top:4px;">● Đang hoạt động (${u.provider === 'google' ? 'Gmail' : 'Email'})</span>
+            <span class="badge badge-green" style="margin-top:4px;">● Đang hoạt động (${isGoogleAuth ? 'Google Auth' : 'Email/Mật khẩu'})</span>
           </div>
         </div>
-        <form onsubmit="return saveMyProfile(event)">
+
+        <div class="form-group">
+          <label class="form-label">Mã định danh tài khoản (Firebase UID — dùng khi cài quyền Admin)</label>
+          <div class="uid-box">
+            <span>${esc(u.id)}</span>
+            <button type="button" class="btn-soft btn-xs" data-uid="${esc(u.id)}" onclick="copyText(this.dataset.uid,'Đã sao chép UID!')">${ICONS.copy} Copy</button>
+          </div>
+        </div>
+
+        <form onsubmit="saveMyProfile(event); return false;">
           <div class="form-group">
             <label class="form-label">Họ và tên hiển thị</label>
             <input type="text" class="field-input" id="prof-name" value="${esc(u.name)}" required />
           </div>
-          <div class="form-group">
-            <label class="form-label">Đổi mật khẩu mới (để trống nếu giữ nguyên)</label>
-            <input type="password" class="field-input" id="prof-pass" placeholder="Nhập mật khẩu mới..." minlength="4" />
-          </div>
+          ${(!CloudDB.isAuthReady() || hasPassProvider)
+            ? `<div class="form-group">
+                <label class="form-label">Đổi mật khẩu mới (tối thiểu 6 ký tự — để trống nếu giữ nguyên)</label>
+                <input type="password" class="field-input" id="prof-pass" placeholder="Nhập mật khẩu mới..." minlength="6" />
+              </div>`
+            : `<div class="alert-box alert-info" style="margin-bottom:14px;font-size:12.5px;">Tài khoản này đăng nhập trực tiếp bằng <b>Google</b> nên mật khẩu được quản lý an toàn trên Google Account của bạn.</div>`}
           <button type="submit" class="btn-primary">Lưu thay đổi</button>
         </form>
       </div>
@@ -4264,20 +5260,35 @@ function renderUserProfile() {
   `;
 }
 
-function saveMyProfile(ev) {
+async function saveMyProfile(ev) {
   ev.preventDefault();
-  const newName = document.getElementById('prof-name').value.trim();
-  const newPass = document.getElementById('prof-pass').value;
-  DB = loadDB();
-  const u = DB.users.find(x => x.id === currentUser.id);
-  if (u) {
-    u.name = newName;
-    if (newPass) u.password = newPass;
-    currentUser = u;
-    saveDB();
+  try {
+    const newName = document.getElementById('prof-name').value.trim();
+    const passEl = document.getElementById('prof-pass');
+    const newPass = passEl ? passEl.value : '';
+
+    if (CloudDB.isAuthReady() && CloudDB.auth.currentUser) {
+      await CloudDB.updateUserFields(currentUser.id, { name: newName });
+      currentUser.name = newName;
+      try { await CloudDB.auth.currentUser.updateProfile({ displayName: newName }); } catch (_) {}
+      if (newPass) {
+        if (newPass.length < 6) { toast('Mật khẩu mới cần tối thiểu 6 ký tự!', 'warn'); return false; }
+        await CloudDB.auth.currentUser.updatePassword(newPass);
+        toast('Đã cập nhật tên & mật khẩu trên Firebase Auth!', 'success');
+      } else {
+        toast('Đã cập nhật thông tin tài khoản!', 'success');
+      }
+    } else {
+      const fields = { name: newName };
+      if (newPass) fields.password = newPass;
+      await CloudDB.updateUserFields(currentUser.id, fields);
+      Object.assign(currentUser, fields);
+      toast('Đã cập nhật thông tin tài khoản!', 'success');
+    }
     updateTopbarUI();
-    toast('Đã cập nhật thông tin tài khoản!', 'success');
     renderCurrentTab();
+  } catch (e) {
+    toast('Không thể lưu hồ sơ: ' + CloudDB.translateError(e), 'error');
   }
   return false;
 }
@@ -4294,10 +5305,30 @@ function renderAdminOverview() {
   const pendingTxs = DB.transactions.filter(t => t.status === 'pending');
 
   return `
-    <div class="alert-box alert-info" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
-      <div><strong>Chế độ chạy GitHub Pages (Client-side):</strong> Mọi thay đổi lưu tức thời trên trình duyệt và đồng bộ trực tiếp giữa các tab đang mở. Để đồng bộ đa thiết bị thực tế, xem hướng dẫn kết nối Firebase trong <code>README.md</code>.</div>
-      <button type="button" class="btn-secondary btn-xs" onclick="selectTab('admin-settings')">Mở cài đặt</button>
-    </div>
+    ${CloudDB.mode === 'online'
+      ? `<div class="alert-box alert-success" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+          <div><strong>🟢 Đang đồng bộ Online bảo mật (Firebase Auth + Firestore)</strong> — Project: <code>${esc(CloudDB.projectId)}</code>. Dữ liệu bảo vệ bằng Security Rules.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-soft btn-xs" onclick="openFirestoreRulesModal()">Xem firestore.rules</button>
+            <button type="button" class="btn-secondary btn-xs" onclick="manualCloudRefresh()">Làm mới</button>
+          </div>
+        </div>`
+      : CloudDB.mode === 'error'
+      ? `<div class="alert-box alert-danger" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+          <div><strong>🔴 Lỗi kết nối Firebase Firestore:</strong> ${esc(CloudDB.errorMsg)}</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-secondary btn-xs" onclick="openFirebaseGuideModal()">Xem cách sửa</button>
+            <button type="button" class="btn-primary btn-xs" onclick="selectTab('admin-settings')">Mở cài đặt</button>
+          </div>
+        </div>`
+      : `<div class="alert-box alert-warn" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+          <div><strong>🟠 Đang chạy Cục bộ (localStorage):</strong> Bạn chưa gắn cấu hình Firebase vào <code>firebase-config.js</code>, nên thay đổi mã QR hoặc tạo/xóa tài khoản chỉ lưu trên <b>trình duyệt này</b> và chưa đồng bộ sang máy khác.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-xs" onclick="openFirebaseConfigBuilderModal()">Tạo file firebase-config.js</button>
+            <button type="button" class="btn-secondary btn-xs" onclick="openFirebaseGuideModal()">Hướng dẫn bật Online</button>
+          </div>
+        </div>`
+    }
 
     <div class="grid-5" style="margin-bottom:18px;">
       <div class="kpi-card">
@@ -4492,93 +5523,158 @@ function renderAdminUsersTableOnly() {
   }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">Không tìm thấy người dùng phù hợp.</td></tr>';
 }
 
-function quickAddTurns(userId, qty) {
-  DB = loadDB();
-  const u = DB.users.find(x => x.id === userId);
-  if (!u) return;
-  u.turnsRemaining += qty;
-  saveDB();
-  toast(`Đã cộng +${qty} lượt cho ${u.name}!`, 'success');
-  renderCurrentTab();
+async function quickAddTurns(userId, qty) {
+  try {
+    const u = DB.users.find(x => x.id === userId);
+    if (!u) return;
+    await CloudDB.updateUserFields(userId, { turnsRemaining: (Number(u.turnsRemaining) || 0) + qty });
+    toast(`Đã cộng +${qty} lượt cho ${u.name}!`, 'success');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi cộng lượt: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
 function openAddUserModal() {
+  const isOnline = CloudDB.isAuthReady();
   showModal('Thêm tài khoản người dùng mới', `
     <div class="form-group"><label class="form-label">Họ và tên</label><input class="field-input" id="nu-name" placeholder="VD: Cô Phạm Thị Hoa" /></div>
     <div class="form-group"><label class="form-label">Email / Gmail</label><input class="field-input" id="nu-email" type="email" placeholder="phamhoa@gmail.com" /></div>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label">Mật khẩu</label><input class="field-input" id="nu-pass" value="1234" /></div>
+      <div class="form-group"><label class="form-label">Mật khẩu ${isOnline ? '(≥ 6 ký tự)' : ''}</label><input class="field-input" id="nu-pass" value="${isOnline ? '123456' : '1234'}" /></div>
       <div class="form-group"><label class="form-label">Số lượt ban đầu</label><input class="field-input" id="nu-turns" type="number" min="0" value="${DB.settings.defaultFreeTurns}" /></div>
     </div>
-  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-primary" onclick="submitNewUser()">Tạo tài khoản</button>`);
+    ${isOnline ? '<p style="font-size:12px;color:var(--text-secondary);">Hệ thống sẽ tạo tài khoản thật trên <b>Firebase Authentication</b> mà không làm đăng xuất Admin.</p>' : ''}
+  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-primary" id="btn-create-user-ok" onclick="submitNewUser()">Tạo tài khoản</button>`);
 }
 
-function submitNewUser() {
-  const name = document.getElementById('nu-name').value.trim();
-  const email = document.getElementById('nu-email').value.trim().toLowerCase();
-  const pass = document.getElementById('nu-pass').value;
-  const turns = Math.max(0, parseInt(document.getElementById('nu-turns').value, 10) || 0);
-  if (!name || !email.includes('@')) { toast('Vui lòng nhập đủ tên và email hợp lệ.', 'warn'); return; }
-  DB = loadDB();
-  if (DB.users.some(u => u.email.toLowerCase() === email)) { toast('Email đã tồn tại!', 'warn'); return; }
-  DB.users.push({
-    id: 'u_' + Date.now(), username: email.split('@')[0], name, email, password: pass || '1234',
-    role: 'user', provider: email.endsWith('@gmail.com') ? 'google' : 'local',
-    avatarColor: randomColor(), avatarUrl: '', turnsRemaining: turns, turnsUsed: 0,
-    topupCount: 0, totalPaid: 0, banned: false, createdAt: Date.now(), lastActiveAt: null, online: false,
-  });
-  saveDB(); closeModal(); toast('Đã thêm tài khoản mới!', 'success'); renderCurrentTab();
+async function submitNewUser() {
+  const btn = document.getElementById('btn-create-user-ok');
+  if (btn) btn.disabled = true;
+  try {
+    const name = document.getElementById('nu-name').value.trim();
+    const email = document.getElementById('nu-email').value.trim().toLowerCase();
+    const pass = document.getElementById('nu-pass').value;
+    const turns = Math.max(0, parseInt(document.getElementById('nu-turns').value, 10) || 0);
+    if (!name || !email.includes('@')) { toast('Vui lòng nhập đủ tên và email hợp lệ.', 'warn'); return; }
+
+    if (CloudDB.isAuthReady()) {
+      if (pass.length < 6) { toast('Firebase yêu cầu mật khẩu tối thiểu 6 ký tự!', 'warn'); return; }
+      await CloudDB.createAuthUserAsAdmin(name, email, pass, turns);
+      closeModal();
+      toast(`Đã tạo tài khoản Firebase Auth cho ${email}!`, 'success');
+      renderCurrentTab();
+      return;
+    }
+
+    DB = loadDB();
+    if (DB.users.some(u => u.email.toLowerCase() === email)) { toast('Email đã tồn tại!', 'warn'); return; }
+    const newUser = {
+      id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      username: email.split('@')[0], name, email, password: pass || '1234',
+      role: 'user', provider: email.endsWith('@gmail.com') ? 'google' : 'local',
+      avatarColor: randomColor(), avatarUrl: '', turnsRemaining: turns, turnsUsed: 0,
+      topupCount: 0, totalPaid: 0, banned: false, createdAt: Date.now(), lastActiveAt: null, online: false,
+    };
+    await CloudDB.saveUser(newUser);
+    closeModal();
+    toast('Đã thêm tài khoản mới (cục bộ)!', 'success');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi tạo tài khoản: ' + CloudDB.translateError(e), 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 function openEditUserModal(userId) {
   const u = DB.users.find(x => x.id === userId);
   if (!u) return;
+  const isOnline = CloudDB.isAuthReady();
   showModal(`Chỉnh sửa: ${u.name}`, `
+    <div class="form-group">
+      <label class="form-label">UID tài khoản</label>
+      <div class="uid-box"><span>${esc(u.id)}</span><button type="button" class="btn-soft btn-xs" data-uid="${esc(u.id)}" onclick="copyText(this.dataset.uid,'Đã sao chép UID!')">Copy</button></div>
+    </div>
     <div class="form-group"><label class="form-label">Họ và tên</label><input class="field-input" id="eu-name" value="${esc(u.name)}" /></div>
-    <div class="form-group"><label class="form-label">Email</label><input class="field-input" id="eu-email" value="${esc(u.email)}" /></div>
+    <div class="form-group"><label class="form-label">Email</label><input class="field-input" id="eu-email" value="${esc(u.email)}" ${isOnline ? 'readonly style="background:#f3f6f4;"' : ''} /></div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Số lượt còn lại</label><input class="field-input" id="eu-turns" type="number" min="0" value="${u.turnsRemaining}" /></div>
-      <div class="form-group"><label class="form-label">Đặt lại mật khẩu (tùy chọn)</label><input class="field-input" id="eu-pass" placeholder="Để trống nếu giữ nguyên" /></div>
+      <div class="form-group"><label class="form-label">Số lần nạp tiền (thủ công)</label><input class="field-input" id="eu-topup" type="number" min="0" value="${u.topupCount || 0}" /></div>
     </div>
-    <div class="form-group"><label class="form-label">Số lần nạp tiền (thủ công)</label><input class="field-input" id="eu-topup" type="number" min="0" value="${u.topupCount || 0}" /></div>
+    ${isOnline
+      ? `<div class="alert-box alert-info" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px;">
+           <span>Mật khẩu được bảo vệ bởi Firebase Auth (không lưu chữ thường).</span>
+           <button type="button" class="btn-soft btn-xs" data-email="${esc(u.email)}" onclick="sendResetMailForUser(this.dataset.email)">Gửi email đặt lại MK</button>
+         </div>`
+      : `<div class="form-group"><label class="form-label">Đặt lại mật khẩu (tùy chọn)</label><input class="field-input" id="eu-pass" placeholder="Để trống nếu giữ nguyên" /></div>`
+    }
   `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-primary" onclick="submitEditUser('${u.id}')">Lưu thay đổi</button>`);
 }
 
-function submitEditUser(userId) {
-  DB = loadDB();
-  const u = DB.users.find(x => x.id === userId);
-  if (!u) return;
-  u.name = document.getElementById('eu-name').value.trim() || u.name;
-  u.email = document.getElementById('eu-email').value.trim().toLowerCase() || u.email;
-  u.turnsRemaining = Math.max(0, parseInt(document.getElementById('eu-turns').value, 10) || 0);
-  u.topupCount = Math.max(0, parseInt(document.getElementById('eu-topup').value, 10) || 0);
-  const np = document.getElementById('eu-pass').value;
-  if (np) u.password = np;
-  saveDB(); closeModal(); toast('Đã cập nhật thông tin người dùng!', 'success'); renderCurrentTab();
+async function sendResetMailForUser(email) {
+  if (!CloudDB.isAuthReady()) return;
+  try {
+    await CloudDB.auth.sendPasswordResetEmail(email);
+    toast(`Đã gửi email đặt lại mật khẩu tới ${email}!`, 'success');
+  } catch (e) {
+    toast('Không gửi được email đặt lại MK: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
-function toggleBanUser(userId) {
-  DB = loadDB();
-  const u = DB.users.find(x => x.id === userId);
-  if (!u) return;
-  u.banned = !u.banned;
-  saveDB();
-  toast(u.banned ? `Đã khóa tài khoản ${u.name}.` : `Đã mở khóa ${u.name}.`, u.banned ? 'warn' : 'success');
-  renderCurrentTab();
+async function submitEditUser(userId) {
+  try {
+    const u = DB.users.find(x => x.id === userId);
+    if (!u) return;
+    const fields = {
+      name: document.getElementById('eu-name').value.trim() || u.name,
+      turnsRemaining: Math.max(0, parseInt(document.getElementById('eu-turns').value, 10) || 0),
+      topupCount: Math.max(0, parseInt(document.getElementById('eu-topup').value, 10) || 0),
+    };
+    if (!CloudDB.isAuthReady()) {
+      fields.email = document.getElementById('eu-email').value.trim().toLowerCase() || u.email;
+      const npEl = document.getElementById('eu-pass');
+      if (npEl && npEl.value) fields.password = npEl.value;
+    }
+    await CloudDB.updateUserFields(userId, fields);
+    closeModal();
+    toast('Đã cập nhật thông tin người dùng!', 'success');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi cập nhật người dùng: ' + CloudDB.translateError(e), 'error');
+  }
+}
+
+async function toggleBanUser(userId) {
+  try {
+    const u = DB.users.find(x => x.id === userId);
+    if (!u || u.role === 'admin') return;
+    const nextBanned = !u.banned;
+    await CloudDB.updateUserFields(userId, { banned: nextBanned });
+    toast(nextBanned ? `Đã khóa tài khoản ${u.name}.` : `Đã mở khóa ${u.name}.`, nextBanned ? 'warn' : 'success');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi cập nhật trạng thái: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
 function deleteUser(userId) {
   const u = DB.users.find(x => x.id === userId);
-  if (!u) return;
+  if (!u || u.role === 'admin') return;
   showModal('Xác nhận xóa người dùng', `
-    <p>Bạn chắc chắn muốn xóa tài khoản <strong>${esc(u.name)}</strong> (${esc(u.email)})? Hành động này không thể hoàn tác.</p>
-  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-danger" onclick="confirmDeleteUser('${u.id}')">Xóa vĩnh viễn</button>`);
+    <p>Bạn chắc chắn muốn xóa hồ sơ <strong>${esc(u.name)}</strong> (${esc(u.email)})?${CloudDB.isAuthReady() ? '<br/><span style="font-size:12px;color:var(--text-secondary);">Lưu ý: Để xóa vĩnh viễn email khỏi đăng nhập, hãy xóa thêm tại Firebase Console → Authentication → Users.</span>' : ''}</p>
+  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-danger" data-uid="${esc(u.id)}" onclick="confirmDeleteUser(this.dataset.uid)">Xóa vĩnh viễn</button>`);
 }
 
-function confirmDeleteUser(userId) {
-  DB = loadDB();
-  DB.users = DB.users.filter(u => u.id !== userId);
-  saveDB(); closeModal(); toast('Đã xóa người dùng.', 'info'); renderCurrentTab();
+async function confirmDeleteUser(userId) {
+  try {
+    await CloudDB.deleteUser(userId);
+    closeModal();
+    toast(CloudDB.isOnline() ? 'Đã xóa người dùng trên hệ thống Online!' : 'Đã xóa người dùng (cục bộ).', 'info');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Không thể xóa người dùng: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
 function renderAdminPayments() {
@@ -4625,26 +5721,24 @@ function renderAdminPayments() {
   `;
 }
 
-function resolveTransaction(txId, status) {
-  DB = loadDB();
-  const tx = DB.transactions.find(t => t.id === txId);
-  if (!tx || tx.status !== 'pending') return;
-  tx.status = status;
-  tx.resolvedAt = Date.now();
-  if (status === 'approved') {
-    const u = DB.users.find(x => x.id === tx.userId);
-    if (u) {
-      u.turnsRemaining += tx.turns;
-      u.topupCount = (u.topupCount || 0) + 1;
-      u.totalPaid = (u.totalPaid || 0) + tx.amount;
+async function resolveTransaction(txId, status) {
+  try {
+    const tx = await CloudDB.resolveTransactionAtomic(txId, status);
+    if (!tx) {
+      toast('Giao dịch này đã được xử lý trước đó.', 'info');
+      renderCurrentTab();
+      return;
     }
-    toast(`Đã duyệt +${tx.turns} lượt (${formatVND(tx.amount)}) cho ${tx.userName}!`, 'success');
-  } else {
-    toast(`Đã từ chối yêu cầu ${tx.memo}.`, 'warn');
+    if (status === 'approved') {
+      toast(`Đã duyệt +${tx.turns} lượt (${formatVND(tx.amount)}) cho ${tx.userName}!`, 'success');
+    } else {
+      toast(`Đã từ chối yêu cầu ${tx.memo}.`, 'warn');
+    }
+    renderSidebar();
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi xử lý giao dịch: ' + CloudDB.translateError(e), 'error');
   }
-  saveDB();
-  renderSidebar();
-  renderCurrentTab();
 }
 
 function exportPaymentsExcel() {
@@ -4703,33 +5797,64 @@ async function uploadAdminSampleFile(input) {
   input.value = '';
   if (!file) return;
   if (!file.name.toLowerCase().endsWith('.docx')) { toast('Chỉ chấp nhận file Word (.docx)!', 'error'); return; }
-  if (file.size > 3 * 1024 * 1024) { toast('File quá lớn (> 3 MB)! Vui lòng nén ảnh trong file Word trước khi tải lên.', 'error'); return; }
+  const maxBytes = CloudDB.isOnline() ? 4 * 1024 * 1024 : 3 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    toast(`File quá lớn (> ${CloudDB.isOnline() ? '4' : '3'} MB)! Vui lòng nén ảnh trong file Word trước khi tải lên.`, 'error');
+    return;
+  }
   try {
+    toast(CloudDB.isOnline() ? 'Đang tải đề mẫu lên Firebase...' : 'Đang lưu đề mẫu...', 'info');
     const b64 = await fileToBase64(file);
-    DB = loadDB();
-    DB.sampleExam = { isCustom: true, name: file.name, size: file.size, uploadedAt: Date.now(), downloads: 0, dataB64: b64 };
-    if (saveDB()) {
-      toast(`Đã cập nhật đề mẫu mới: ${file.name}!`, 'success');
-      renderCurrentTab();
-    }
+    await CloudDB.saveSampleExam(file.name, file.size, b64);
+    toast(`Đã cập nhật đề mẫu mới: ${file.name}!`, 'success');
+    renderCurrentTab();
   } catch (e) {
-    toast('Lỗi khi tải lên đề mẫu: ' + e.message, 'error');
+    toast('Lỗi khi tải lên đề mẫu: ' + CloudDB.translateError(e), 'error');
   }
 }
 
-function restoreDefaultSample() {
-  DB = loadDB();
-  DB.sampleExam = { isCustom: false, name: DEFAULT_SAMPLE_DOCX_NAME, size: 40226, uploadedAt: Date.now(), downloads: DB.sampleExam.downloads || 0, dataB64: '' };
-  saveDB();
-  toast('Đã khôi phục đề mẫu chuẩn mặc định.', 'info');
-  renderCurrentTab();
+async function restoreDefaultSample() {
+  try {
+    await CloudDB.restoreDefaultSample();
+    toast('Đã khôi phục đề mẫu chuẩn mặc định.', 'info');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi khôi phục đề mẫu: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
 function renderAdminSettings() {
   const s = DB.settings;
   const previewUrl = buildQrImageUrl(s.unitPrice * 10, `${s.transferPrefix} DEMO 10L`);
+  const cloudBadge = CloudDB.mode === 'online'
+    ? `<span class="cloud-badge online"><span class="cloud-dot"></span> Online • ${esc(CloudDB.projectId)}</span>`
+    : CloudDB.mode === 'error'
+    ? `<span class="cloud-badge error"><span class="cloud-dot"></span> Lỗi kết nối</span>`
+    : `<span class="cloud-badge local"><span class="cloud-dot"></span> Cục bộ (localStorage)</span>`;
+
   return `
-    <form onsubmit="return saveAdminSettings(event)">
+    <div class="panel-card" style="border-color:${CloudDB.mode === 'online' ? '#86efac' : CloudDB.mode === 'error' ? '#fca5a5' : '#fde68a'};">
+      <div class="panel-header" style="margin-bottom:10px;">
+        <div class="panel-title"><span class="icon-tag">${ICONS.settings}</span> Trạng thái Lưu trữ &amp; Đồng bộ Online (Firebase Firestore)</div>
+        ${cloudBadge}
+      </div>
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
+        ${CloudDB.mode === 'online'
+          ? 'Mọi cài đặt (mã QR, đơn giá, lượt free), danh sách tài khoản, trạng thái Online/Offline và đề mẫu đều đang đồng bộ trực tuyến thời gian thực giữa mọi thiết bị.'
+          : CloudDB.mode === 'error'
+          ? `<span style="color:var(--danger);font-weight:700;">${esc(CloudDB.errorMsg)}</span>`
+          : 'Hiện đang lưu cục bộ trên trình duyệt này. Để thay đổi QR, tạo/xóa tài khoản hiển thị đồng bộ trên MỌI máy và tài khoản Admin, hãy kết nối <b>Firebase Firestore miễn phí</b> qua file <code>firebase-config.js</code>.'}
+      </p>
+      ${CloudDB.isAuthReady() && currentUser ? `<div class="uid-box" style="margin-bottom:12px;"><span><b>UID Admin của bạn:</b> ${esc(currentUser.id)}</span><button type="button" class="btn-soft btn-xs" data-uid="${esc(currentUser.id)}" onclick="copyText(this.dataset.uid,'Đã sao chép UID Admin!')">Copy UID</button></div>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-primary btn-sm" onclick="openFirestoreRulesModal()">Tạo nhanh firestore.rules (khóa bảo mật)</button>
+        <button type="button" class="btn-soft btn-sm" onclick="openFirebaseConfigBuilderModal()">Tạo file firebase-config.js</button>
+        <button type="button" class="btn-secondary btn-sm" onclick="openFirebaseGuideModal()">Hướng dẫn cài Auth &amp; Rules</button>
+        ${CloudDB.mode === 'online' ? `<button type="button" class="btn-secondary btn-sm" onclick="manualCloudRefresh()">Làm mới từ Cloud</button>` : ''}
+      </div>
+    </div>
+
+    <form onsubmit="saveAdminSettings(event); return false;">
       <div class="grid-2" style="align-items:start;">
         <!-- Cài đặt hạn mức & giá -->
         <div class="panel-card">
@@ -4836,7 +5961,7 @@ function renderAdminSettings() {
           <div class="panel-header"><div class="panel-title"><span class="icon-tag">${ICONS.settings}</span> Bảo mật, Google OAuth &amp; Sao lưu dữ liệu</div></div>
           <div class="form-group">
             <label class="form-label">Đổi mật khẩu Admin (để trống nếu giữ nguyên)</label>
-            <input type="password" class="field-input" id="set-admin-pass" placeholder="Mật khẩu mới cho tài khoản admin..." />
+            <input type="password" class="field-input" id="set-admin-pass" placeholder="Mật khẩu mới (≥ 6 ký tự trên Firebase Auth)..." />
           </div>
           <div class="form-group">
             <label class="form-label">Google OAuth Client ID (tùy chọn cho GitHub Pages)</label>
@@ -4882,54 +6007,306 @@ function previewAdminQr() {
 
 async function uploadAdminQrImage(input) {
   const file = input.files && input.files[0];
+  input.value = '';
   if (!file) return;
   try {
-    const dataUrl = await compressImageToDataUrl(file, 560);
+    toast('Đang nén & lưu ảnh QR...', 'info');
+    const dataUrl = await compressImageToDataUrl(file, 480);
     DB.settings.qrImageDataUrl = dataUrl;
     DB.settings.qrMode = 'upload';
-    saveDB();
+    const sel = document.getElementById('set-qr-mode');
+    if (sel) sel.value = 'upload';
+    toggleQrModePanels();
     const img = document.getElementById('admin-qr-preview');
     if (img) img.src = dataUrl;
-    toast('Đã tải ảnh QR thành công! Nhấn "Lưu toàn bộ cài đặt" để hoàn tất.', 'success');
+    await CloudDB.saveSettings(DB.settings);
+    toast(CloudDB.isOnline() ? 'Đã lưu ảnh QR trực tiếp lên Online!' : 'Đã lưu ảnh QR cục bộ trên trình duyệt này.', 'success');
   } catch (e) {
-    toast('Không đọc được ảnh QR: ' + e.message, 'error');
+    toast('Không lưu được ảnh QR: ' + CloudDB.translateError(e), 'error');
   }
 }
 
-function saveAdminSettings(ev) {
+async function saveAdminSettings(ev) {
   ev.preventDefault();
-  DB = loadDB();
-  const s = DB.settings;
-  s.defaultFreeTurns = Math.max(0, parseInt(document.getElementById('set-free-turns').value, 10) || 0);
-  s.unitPrice = Math.max(0, parseInt(document.getElementById('set-unit-price').value, 10) || 0);
-  s.deductMode = document.getElementById('set-deduct-mode').value;
-  s.limitWarningMessage = document.getElementById('set-warning-msg').value.trim() || s.limitWarningMessage;
-  s.qrMode = document.getElementById('set-qr-mode').value;
-  s.bankCode = document.getElementById('set-bank-code').value;
-  s.bankAccountNo = document.getElementById('set-bank-acc').value.trim();
-  s.bankAccountName = document.getElementById('set-bank-name').value.trim();
-  s.transferPrefix = document.getElementById('set-prefix').value.trim() || 'ITEX';
-  s.brandName = document.getElementById('set-brand-name').value.trim() || 'iTeX';
-  s.brandSubtitle = document.getElementById('set-brand-sub').value.trim() || 'TRỘN ĐỀ TRẮC NGHIỆM';
-  s.adminContactName = document.getElementById('set-contact-name').value.trim();
-  s.adminPhone = document.getElementById('set-phone').value.trim();
-  s.adminEmail = document.getElementById('set-email').value.trim();
-  s.adminZaloUrl = document.getElementById('set-zalo-url').value.trim();
-  s.googleClientId = document.getElementById('set-google-cid').value.trim();
+  try {
+    const s = DB.settings;
+    s.defaultFreeTurns = Math.max(0, parseInt(document.getElementById('set-free-turns').value, 10) || 0);
+    s.unitPrice = Math.max(0, parseInt(document.getElementById('set-unit-price').value, 10) || 0);
+    s.deductMode = document.getElementById('set-deduct-mode').value;
+    s.limitWarningMessage = document.getElementById('set-warning-msg').value.trim() || s.limitWarningMessage;
+    s.qrMode = document.getElementById('set-qr-mode').value;
+    s.bankCode = document.getElementById('set-bank-code').value;
+    s.bankAccountNo = document.getElementById('set-bank-acc').value.trim();
+    s.bankAccountName = document.getElementById('set-bank-name').value.trim();
+    s.transferPrefix = document.getElementById('set-prefix').value.trim() || 'ITEX';
+    s.brandName = document.getElementById('set-brand-name').value.trim() || 'iTeX';
+    s.brandSubtitle = document.getElementById('set-brand-sub').value.trim() || 'TRỘN ĐỀ TRẮC NGHIỆM';
+    s.adminContactName = document.getElementById('set-contact-name').value.trim();
+    s.adminPhone = document.getElementById('set-phone').value.trim();
+    s.adminEmail = document.getElementById('set-email').value.trim();
+    s.adminZaloUrl = document.getElementById('set-zalo-url').value.trim();
+    s.googleClientId = document.getElementById('set-google-cid').value.trim();
 
-  const newPass = document.getElementById('set-admin-pass').value;
-  if (newPass) {
-    const adminUser = DB.users.find(u => u.role === 'admin');
-    if (adminUser) adminUser.password = newPass;
-  }
+    if (s.qrMode === 'upload' && !s.qrImageDataUrl) {
+      toast('Bạn đang chọn chế độ QR ảnh tĩnh nhưng chưa tải ảnh QR lên!', 'warn');
+    }
 
-  if (saveDB()) {
+    await CloudDB.saveSettings(s);
+
+    const newPass = document.getElementById('set-admin-pass').value;
+    if (newPass) {
+      if (CloudDB.isAuthReady() && CloudDB.auth.currentUser) {
+        if (newPass.length < 6) { toast('Mật khẩu Admin trên Firebase phải từ 6 ký tự trở lên!', 'warn'); return false; }
+        await CloudDB.auth.currentUser.updatePassword(newPass);
+      } else {
+        const adminUser = DB.users.find(u => u.role === 'admin');
+        if (adminUser) {
+          adminUser.password = newPass;
+          await CloudDB.updateUserFields(adminUser.id, { password: newPass });
+        }
+      }
+    }
+
     applyBrandTexts();
     ensureGsiLoaded();
-    toast('Đã lưu toàn bộ cài đặt hệ thống & QR!', 'success');
+    toast(CloudDB.isOnline() ? 'Đã lưu toàn bộ cài đặt & QR lên hệ thống Online!' : 'Đã lưu cài đặt (chế độ cục bộ).', 'success');
     renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi lưu cài đặt: ' + CloudDB.translateError(e), 'error');
   }
   return false;
+}
+
+async function manualCloudRefresh() {
+  if (!CloudDB.isOnline() || !CloudDB.auth || !CloudDB.auth.currentUser) return;
+  try {
+    toast('Đang đồng bộ lại từ Firebase...', 'info');
+    const freshUser = await CloudDB.hydrateForSignedInUser(CloudDB.auth.currentUser);
+    currentUser = freshUser;
+    CloudDB.attachListeners(freshUser.id, freshUser.role);
+    applyBrandTexts();
+    renderSidebar();
+    renderCurrentTab();
+    toast('Đã đồng bộ dữ liệu mới nhất!', 'success');
+  } catch (e) {
+    toast('Lỗi làm mới: ' + CloudDB.translateError(e), 'error');
+  }
+}
+
+function generateFirestoreRulesText(adminUid) {
+  const safeUid = (adminUid || 'DAN_UID_ADMIN_CUA_BAN').trim();
+  return `rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // CHỈ UID CỦA ADMIN ĐƯỢC TOÀN QUYỀN (lấy UID trong Hồ sơ hoặc Firebase Auth -> Users)
+    function isAdmin() {
+      return isSignedIn() && request.auth.uid in [
+        '${safeUid}'
+      ];
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function maxInitialFreeTurns() {
+      return exists(/databases/$(database)/documents/itex_app/settings)
+        ? get(/databases/$(database)/documents/itex_app/settings).data.defaultFreeTurns
+        : 10;
+    }
+
+    // 1. Cài đặt (mã QR, đơn giá, lượt free) & metadata đề mẫu
+    match /itex_app/{docId} {
+      allow read: if isSignedIn() && docId in ['settings', 'sampleMeta'];
+      allow create, delete: if isAdmin() && docId in ['settings', 'sampleMeta'];
+      allow update: if isAdmin() || (
+        docId == 'sampleMeta'
+        && isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+        && request.resource.data.downloads is number
+        && request.resource.data.downloads == resource.data.get('downloads', 0) + 1
+      );
+    }
+
+    // 2. Nội dung file đề mẫu .docx (chỉ Admin được upload)
+    match /itex_sample_chunks/{chunkId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && chunkId.matches('^chunk_[0-9]+$');
+    }
+
+    // 3. Hồ sơ người dùng (không lưu mật khẩu; mỗi người chỉ đọc/sửa hồ sơ chính mình, không thể tự tăng lượt hay nâng quyền Admin)
+    match /itex_users/{userId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow create: if isAdmin() || (
+        isOwner(userId)
+        && !('password' in request.resource.data)
+        && request.resource.data.role == 'user'
+        && request.resource.data.banned == false
+        && request.resource.data.topupCount == 0
+        && request.resource.data.totalPaid == 0
+        && request.resource.data.turnsUsed == 0
+        && request.resource.data.turnsRemaining is number
+        && request.resource.data.turnsRemaining >= 0
+        && request.resource.data.turnsRemaining <= maxInitialFreeTurns()
+      );
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && resource.data.get('banned', false) != true
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.banned == resource.data.banned
+        && request.resource.data.topupCount == resource.data.topupCount
+        && request.resource.data.totalPaid == resource.data.totalPaid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarUrl', 'online', 'lastActiveAt', 'turnsRemaining', 'turnsUsed'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['turnsRemaining', 'turnsUsed'])
+          || (
+            request.resource.data.turnsRemaining is number
+            && request.resource.data.turnsRemaining >= 0
+            && request.resource.data.turnsRemaining <= resource.data.get('turnsRemaining', 0)
+            && request.resource.data.turnsUsed is number
+            && request.resource.data.turnsUsed >= resource.data.get('turnsUsed', 0)
+          )
+        )
+      );
+      allow delete: if isAdmin() && resource.data.role != 'admin';
+    }
+
+    // 4. Giao dịch nạp tiền QR (user chỉ tạo đơn pending đúng đơn giá; chỉ Admin được duyệt)
+    match /itex_transactions/{txId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.resolvedAt == null
+        && request.resource.data.turns is number
+        && request.resource.data.turns >= 1
+        && request.resource.data.turns <= 500
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0
+        && (
+          !exists(/databases/$(database)/documents/itex_app/settings)
+          || (
+            request.resource.data.unitPrice == get(/databases/$(database)/documents/itex_app/settings).data.unitPrice
+            && request.resource.data.amount == request.resource.data.turns * request.resource.data.unitPrice
+          )
+        );
+      allow update, delete: if isAdmin();
+    }
+
+    // 5. Lịch sử trộn đề (chỉ xem của chính mình; Admin xem tất cả)
+    match /itex_shuffle_logs/{logId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.cost is number
+        && request.resource.data.cost >= 0
+        && request.resource.data.createdAt is number;
+      allow update, delete: if isAdmin();
+    }
+
+    // Chặn toàn bộ đường dẫn khác
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}`;
+}
+
+function openFirestoreRulesModal() {
+  const uid = (CloudDB.isAuthReady() && CloudDB.auth.currentUser && CloudDB.auth.currentUser.uid)
+    || (currentUser && currentUser.id)
+    || 'DAN_UID_ADMIN_CUA_BAN';
+  const rulesText = generateFirestoreRulesText(uid);
+  showModal('Bộ Firestore Security Rules chuẩn (bản v4)', `
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
+      Đoạn quy tắc dưới đây đã điền sẵn UID hiện tại của bạn (<code>${esc(uid)}</code>). Vào <b>Firebase Console → Firestore Database → Rules</b>, dán đè toàn bộ rồi bấm <b>Publish</b> để tắt cảnh báo đỏ và khóa quyền Admin!
+    </p>
+    <textarea id="rules-preview-box" class="code-area" style="min-height:280px;" readonly>${esc(rulesText)}</textarea>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
+    <button type="button" class="btn-soft" onclick="copyText(document.getElementById('rules-preview-box').value,'Đã sao chép firestore.rules!')">${ICONS.copy} Sao chép Rules</button>
+    <button type="button" class="btn-primary" onclick="downloadBlob(new Blob([document.getElementById('rules-preview-box').value],{type:'text/plain;charset=utf-8'}),'firestore.rules')">${ICONS.download} Tải firestore.rules</button>
+  `, true);
+}
+
+function openFirebaseGuideModal() {
+  showModal('Hướng dẫn bật bảo mật v4 (Firebase Auth + Rules)', `
+    <div style="display:flex;flex-direction:column;gap:11px;font-size:13px;">
+      <div class="guide-step"><div class="guide-num">1</div><div>
+        <strong>Bật 2 nhà cung cấp đăng nhập trong Firebase Authentication</strong>
+        <div style="color:var(--text-secondary);">Vào <b>Build → Authentication → Get started → Sign-in method</b>, bật cả <b>Email/Password</b> và <b>Google</b>.</div>
+      </div></div>
+      <div class="guide-step"><div class="guide-num">2</div><div>
+        <strong>Thêm tên miền GitHub Pages vào Authorized domains</strong>
+        <div style="color:var(--text-secondary);">Vào <b>Authentication → Settings → Authorized domains → Add domain</b>, thêm <code>itexteam.github.io</code> (nếu chưa có).</div>
+      </div></div>
+      <div class="guide-step"><div class="guide-num">3</div><div>
+        <strong>Tạo tài khoản Admin &amp; lấy UID</strong>
+        <div style="color:var(--text-secondary);">Vào <b>Authentication → Users → Add user</b> tạo tài khoản email <code>admin@itex.edu.vn</code> (hoặc dùng Gmail của bạn đăng nhập Google trên web), sau đó copy cột <b>User UID</b>.</div>
+      </div></div>
+      <div class="guide-step"><div class="guide-num">4</div><div>
+        <strong>Dán Rules bảo mật vào Firestore &amp; Publish</strong>
+        <div style="color:var(--text-secondary);">Bấm <b>"Tạo nhanh firestore.rules"</b> bên dưới, đảm bảo đúng UID Admin, dán đè vào <b>Firestore Database → Rules → Publish</b>. Cảnh báo công khai màu đỏ sẽ biến mất!</div>
+      </div></div>
+    </div>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
+    <button type="button" class="btn-primary" onclick="openFirestoreRulesModal()">Tạo nhanh firestore.rules</button>
+  `, true);
+}
+
+function openFirebaseConfigBuilderModal() {
+  showModal('Tạo nhanh file firebase-config.js', `
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
+      Dán nguyên đoạn <code>firebaseConfig</code> bạn copy từ Firebase Console (có hoặc không có <code>const firebaseConfig =</code> đều được):
+    </p>
+    <textarea id="fb-cfg-paste" class="code-area" placeholder="const firebaseConfig = {
+  apiKey: &quot;AIzaSy...&quot;,
+  authDomain: &quot;itex-tronde.firebaseapp.com&quot;,
+  projectId: &quot;itex-tronde&quot;,
+  storageBucket: &quot;itex-tronde.appspot.com&quot;,
+  messagingSenderId: &quot;1234567890&quot;,
+  appId: &quot;1:1234567890:web:abcdef&quot;
+};"></textarea>
+    <div id="fb-cfg-error" style="color:var(--danger);font-size:12.5px;margin-top:8px;font-weight:600;"></div>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button>
+    <button type="button" class="btn-primary" onclick="buildAndDownloadFirebaseConfig()">${ICONS.download} Tải về firebase-config.js</button>
+  `);
+}
+
+function buildAndDownloadFirebaseConfig() {
+  const raw = (document.getElementById('fb-cfg-paste').value || '').trim();
+  const errEl = document.getElementById('fb-cfg-error');
+  errEl.textContent = '';
+
+  const fields = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+  const parsed = {};
+  for (const k of fields) {
+    const m = raw.match(new RegExp('["\']?' + k + '["\']?\\s*:\\s*["\']([^"\']+)["\']'));
+    if (m) parsed[k] = m[1].trim();
+  }
+  if (!parsed.apiKey || !parsed.projectId) {
+    errEl.textContent = 'Không tìm thấy đủ apiKey và projectId. Hãy kiểm tra lại đoạn firebaseConfig đã dán!';
+    return;
+  }
+
+  const adminEmail = getConfiguredAdminEmail();
+  const adminUids = getConfiguredAdminUids();
+  const fileContent = `// Cấu hình Firebase Authentication + Firestore cho iTeX v4
+// Tải file này lên cùng thư mục với index.html trên nhánh main của GitHub.
+window.ITEX_FIREBASE_CONFIG = ${JSON.stringify(parsed, null, 2)};
+window.ITEX_ADMIN_EMAIL = ${JSON.stringify(adminEmail)};
+window.ITEX_ADMIN_UIDS = ${JSON.stringify(adminUids, null, 2)};
+`;
+  downloadBlob(new Blob([fileContent], { type: 'application/javascript;charset=utf-8' }), 'firebase-config.js');
+  toast(`Đã tạo firebase-config.js cho dự án "${parsed.projectId}"! Tải file này lên GitHub để bật Online.`, 'success');
+  closeModal();
 }
 
 function exportBackupJson() {
@@ -4948,10 +6325,16 @@ function importBackupJson(input) {
       const data = JSON.parse(reader.result);
       if (!data.users || !data.settings) throw new Error('Cấu trúc file JSON không hợp lệ.');
       DB = data;
-      saveDB();
-      applyBrandTexts();
-      toast('Đã khôi phục dữ liệu từ file sao lưu!', 'success');
-      renderCurrentTab();
+      if (CloudDB.isOnline()) {
+        CloudDB.saveSettings(DB.settings)
+          .then(() => { applyBrandTexts(); toast('Đã nhập phần Cài đặt lên Online! (v4 không ghi đè user trực tiếp từ JSON để bảo vệ Firebase Auth).', 'success'); renderCurrentTab(); })
+          .catch(err => toast('Lỗi nhập cài đặt Online: ' + CloudDB.translateError(err), 'error'));
+      } else {
+        saveDB();
+        applyBrandTexts();
+        toast('Đã khôi phục dữ liệu từ file sao lưu (cục bộ)!', 'success');
+        renderCurrentTab();
+      }
     } catch (e) {
       toast('Lỗi nhập JSON: ' + e.message, 'error');
     }
@@ -4962,26 +6345,61 @@ function importBackupJson(input) {
 function confirmResetDb() {
   showModal('Khôi phục dữ liệu mặc định', `
     <div class="alert-box alert-danger">${ICONS.alert}<div>Toàn bộ người dùng mới, cài đặt QR tùy chỉnh, đề mẫu đã upload và lịch sử giao dịch sẽ được đưa về mặc định ban đầu (Admin: <b>admin / admin</b>).</div></div>
-  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-danger" onclick="localStorage.removeItem('${STORAGE_KEY}');DB=loadDB();closeModal();applyBrandTexts();toast('Đã khôi phục mặc định!','info');renderCurrentTab();">Xác nhận khôi phục</button>`);
+  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-danger" onclick="doConfirmResetDb()">Xác nhận khôi phục</button>`);
+}
+
+async function doConfirmResetDb() {
+  try {
+    await CloudDB.resetAll();
+    closeModal();
+    applyBrandTexts();
+    toast('Đã khôi phục dữ liệu về mặc định!', 'info');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi khôi phục: ' + CloudDB.translateError(e), 'error');
+  }
 }
 
 // =====================================================================
 // KHỞI ĐỘNG ỨNG DỤNG
 // =====================================================================
-(function boot() {
+async function bootApp() {
   initBroadcast();
   applyBrandTexts();
+  updateCloudStatusUI();
 
-  // Tự động nạp phiên đăng nhập cũ nếu có
+  const onlineOk = await CloudDB.init();
+  applyBrandTexts();
+  updateCloudStatusUI();
+
+  if (onlineOk && CloudDB.isAuthReady()) {
+    // Khởi tạo phiên đăng nhập Firebase Auth (chỉ chờ 1 lần rồi mới render app)
+    const authUser = await CloudDB.waitForInitialAuth();
+    if (authUser) {
+      await enterWithFirebaseUser(authUser);
+    }
+    return;
+  }
+
+  // Fallback chỉ dùng ở chế độ Cục bộ (localStorage)
   const savedUid = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
   if (savedUid) {
     const u = DB.users.find(x => x.id === savedUid);
     if (u && !u.banned) {
       enterApp(u);
       return;
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
     }
   }
-})();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+  bootApp();
+}
 </script>
 </body>
 </html>
