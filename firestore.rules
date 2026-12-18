@@ -12,7 +12,7 @@ service cloud.firestore {
       allow read, write: if chunkId.matches('^chunk_[0-9]+$');
     }
 
-    // 3. Tài khoản người dùng (bản v5 lưu SHA-256 hash; không cho xóa admin)
+    // 3. Tài khoản người dùng (lưu SHA-256 hash; không cho xóa admin)
     match /itex_users/{userId} {
       allow read: if true;
       allow create, update: if request.resource.data.role in ['user', 'admin']
@@ -20,9 +20,17 @@ service cloud.firestore {
       allow delete: if resource.data.role != 'admin';
     }
 
-    // 4. Giao dịch nạp tiền QR
+    // 4. Giao dịch nạp tiền QR (bản v6: kiểm tra trạng thái & kiểu dữ liệu)
     match /itex_transactions/{txId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if request.resource.data.status in ['pending', 'approved', 'rejected', 'cancelled']
+                    && request.resource.data.turns is number
+                    && request.resource.data.turns >= 1
+                    && request.resource.data.amount is number
+                    && request.resource.data.amount >= 0
+                    && (!('orderCode' in request.resource.data) || request.resource.data.orderCode is string);
+      allow update: if request.resource.data.status in ['pending', 'approved', 'rejected', 'cancelled'];
+      allow delete: if true;
     }
 
     // 5. Lịch sử trộn đề

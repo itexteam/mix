@@ -1,9 +1,9 @@
 // =====================================================================
-// CẤU HÌNH KẾT NỐI FIREBASE FIRESTORE CHO iTeX (PHIÊN BẢN v5)
+// CẤU HÌNH KẾT NỐI FIREBASE FIRESTORE CHO iTeX (PHIÊN BẢN v6)
 // =====================================================================
 // Tải file này lên cùng thư mục với index.html trên nhánh main của GitHub.
-// Bản v5 KHÔNG dùng Google Sign-In hay Firebase Auth (tránh lỗi cấu hình &
-// hỗ trợ đăng nhập mặc định admin / admin, đổi mật khẩu trực tiếp trong web).
+// Bản v6 giữ nguyên tài khoản mặc định admin / admin (không Google Auth),
+// thêm mã nạp tiền 6 số duy nhất, khóa 1 đơn chờ & đối chiếu mã khi duyệt.
 
 window.ITEX_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDgsfs4nB0tPNfhp3t4kcxgzCgKbyBuYNA",

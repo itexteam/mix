@@ -1150,6 +1150,55 @@
     .cloud-badge.error { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
     .cloud-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
     .cloud-badge.online .cloud-dot { animation: pulseOnline 1.8s infinite; }
+    .order-code-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1.5px solid #f59e0b;
+      border-radius: 12px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+    }
+    .order-code-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; font-weight: 700; color: #92400e; text-transform: uppercase;
+      letter-spacing: 0.04em; margin-bottom: 4px;
+    }
+    .order-code-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .order-code-val {
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 22px; font-weight: 800; letter-spacing: 0.14em; color: #78350f;
+    }
+    .code-input-verify {
+      font-family: 'SFMono-Regular', Consolas, monospace !important;
+      font-weight: 700 !important; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .match-pill {
+      display: flex; align-items: center; gap: 6px; margin-top: 6px;
+      font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 8px; border: 1px solid;
+    }
+    .match-pill.idle { background: #f3f6f4; border-color: #d7e2dd; color: #51665e; }
+    .match-pill.ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .match-pill.bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .tx-compare-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
+    }
+    .tx-cmp-box {
+      border: 1.5px solid var(--border); background: #f8fbf9; border-radius: 11px; padding: 10px 12px;
+    }
+    .tx-cmp-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 3px; }
+    .tx-cmp-val { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 16px; font-weight: 800; color: #10241d; word-break: break-all; }
+    .pending-lock-card {
+      background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 14px; padding: 16px;
+    }
+    .reject-preset-btn {
+      padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; transition: all 0.14s ease;
+    }
+    .reject-preset-btn:hover { background: #fee2e2; border-color: #ef4444; }
+    @media (max-width: 560px) {
+      .tx-compare-grid { grid-template-columns: 1fr; }
+    }
     .code-area {
       width: 100%; min-height: 150px; font-family: 'SFMono-Regular', Consolas, monospace;
       font-size: 12px; padding: 10px 12px; border: 1.5px solid var(--border-strong);
@@ -1609,13 +1658,17 @@ function defaultDatabase() {
     transactions: [
       {
         id: 'tx_1001',
+        orderCode: '318492',
+        userConfirmCode: '318492',
+        bankVerifiedMemo: 'ITEX 318492 10L',
+        rejectReason: '',
         userId: 'u_demo3',
         userName: 'Lê Văn Cường',
         userEmail: 'levanc@itex.edu.vn',
         turns: 10,
         unitPrice: 5000,
         amount: 50000,
-        memo: 'ITEX LEVANC 10L',
+        memo: 'ITEX 318492 10L',
         note: 'Đã chuyển khoản qua MB Bank',
         status: 'approved',
         createdAt: now - 86400000 * 3,
@@ -1623,13 +1676,17 @@ function defaultDatabase() {
       },
       {
         id: 'tx_1002',
+        orderCode: '759204',
+        userConfirmCode: '759204',
+        bankVerifiedMemo: '',
+        rejectReason: '',
         userId: 'u_demo2',
         userName: 'Trần Thị Bình',
         userEmail: 'tranthib@itex.edu.vn',
         turns: 10,
         unitPrice: 5000,
         amount: 50000,
-        memo: 'ITEX TRANTHIB 10L',
+        memo: 'ITEX 759204 10L',
         note: 'Em đã CK mua thêm 10 lượt, nhờ thầy duyệt giúp ạ!',
         status: 'pending',
         createdAt: now - 1000 * 60 * 25,
@@ -1819,7 +1876,7 @@ const CloudDB = {
     const code = (err && err.code) || '';
     const msg = (err && err.message) || String(err);
     if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
-      return 'Firestore chưa cho phép đọc/ghi (permission-denied). Nếu bạn đang dùng bộ Rules của bản v4 (có request.auth != null), hãy dán đè file firestore.rules của bản v5 trong Firebase Console → Firestore Database → Rules.';
+      return 'Firestore chưa cho phép đọc/ghi (permission-denied). Hãy dán đè file firestore.rules của bản v6 trong Firebase Console → Firestore Database → Rules.';
     }
     if (code === 'not-found' || msg.includes('not found')) {
       return 'Chưa tạo Firestore Database trong dự án Firebase (vào Build → Firestore Database → Create database).';
@@ -2140,7 +2197,25 @@ const CloudDB = {
     return true;
   },
 
-  async saveTransaction(txObj) {
+  async getPendingTxByUser(userId) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      return DB.transactions.find(t => t.userId === userId && t.status === 'pending') || null;
+    }
+    const snap = await this.db.collection('itex_transactions').where('userId', '==', userId).get();
+    const pendingDoc = snap.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .find(t => t.status === 'pending');
+    return pendingDoc || null;
+  },
+
+  async createTransactionIfNoPending(txObj) {
+    const existingPending = await this.getPendingTxByUser(txObj.userId);
+    if (existingPending) {
+      const err = new Error(`Bạn đang có đơn chờ duyệt (Mã nạp: ${existingPending.orderCode || existingPending.memo}). Vui lòng chờ Admin đối chiếu hoặc hủy đơn cũ trước khi tạo đơn mới.`);
+      err.code = 'itex/has-pending';
+      throw err;
+    }
     const idx = DB.transactions.findIndex(t => t.id === txObj.id);
     if (idx >= 0) DB.transactions[idx] = txObj;
     else DB.transactions.unshift(txObj);
@@ -2150,11 +2225,42 @@ const CloudDB = {
     return true;
   },
 
-  async resolveTransactionAtomic(txId, status) {
+  async cancelTransactionAtomic(txId, userId) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      const tx = DB.transactions.find(t => t.id === txId);
+      if (!tx || tx.status !== 'pending' || tx.userId !== userId) return null;
+      tx.status = 'cancelled';
+      tx.resolvedAt = Date.now();
+      saveDB(DB);
+      return tx;
+    }
+    const d = this.db;
+    const txRef = d.collection('itex_transactions').doc(txId);
+    return await d.runTransaction(async (transaction) => {
+      const txSnap = await transaction.get(txRef);
+      if (!txSnap.exists) return null;
+      const txData = { id: txSnap.id, ...txSnap.data() };
+      if (txData.status !== 'pending' || txData.userId !== userId) return null;
+      const resolvedAt = Date.now();
+      transaction.update(txRef, { status: 'cancelled', resolvedAt });
+      return { ...txData, status: 'cancelled', resolvedAt };
+    });
+  },
+
+  async resolveTransactionAtomic(txId, status, extra = {}) {
     if (!this.isOnline()) {
       DB = loadDB();
       const tx = DB.transactions.find(t => t.id === txId);
       if (!tx || tx.status !== 'pending') return null;
+      if (status === 'approved') {
+        const check = doesTextMatchTxCode(extra.bankVerifiedMemo || '', tx);
+        if (!check.matched) throw new Error(check.reason || 'Mã đối chiếu ngân hàng không khớp!');
+        tx.bankVerifiedMemo = String(extra.bankVerifiedMemo || '').trim();
+        tx.verifiedAt = Date.now();
+      } else if (status === 'rejected') {
+        tx.rejectReason = String(extra.rejectReason || '').trim();
+      }
       tx.status = status;
       tx.resolvedAt = Date.now();
       if (status === 'approved') {
@@ -2177,14 +2283,24 @@ const CloudDB = {
       const txData = { id: txSnap.id, ...txSnap.data() };
       if (txData.status !== 'pending') return null;
 
+      const resolvedAt = Date.now();
+      const patch = { status, resolvedAt };
+      if (status === 'approved') {
+        const check = doesTextMatchTxCode(extra.bankVerifiedMemo || '', txData);
+        if (!check.matched) throw new Error(check.reason || 'Mã đối chiếu ngân hàng không khớp!');
+        patch.bankVerifiedMemo = String(extra.bankVerifiedMemo || '').trim();
+        patch.verifiedAt = resolvedAt;
+      } else if (status === 'rejected') {
+        patch.rejectReason = String(extra.rejectReason || '').trim();
+      }
+
       let uRef = null, uSnap = null;
       if (status === 'approved' && txData.userId) {
         uRef = d.collection('itex_users').doc(txData.userId);
         uSnap = await transaction.get(uRef);
       }
 
-      const resolvedAt = Date.now();
-      transaction.update(txRef, { status, resolvedAt });
+      transaction.update(txRef, patch);
 
       if (status === 'approved' && uRef && uSnap && uSnap.exists) {
         const uData = uSnap.data() || {};
@@ -2194,7 +2310,7 @@ const CloudDB = {
           totalPaid: (Number(uData.totalPaid) || 0) + (Number(txData.amount) || 0),
         });
       }
-      return { ...txData, status, resolvedAt };
+      return { ...txData, ...patch };
     });
   },
 
@@ -2408,7 +2524,7 @@ function updateCloudStatusUI() {
   if (CloudDB.mode === 'online') {
     badge.className = 'cloud-badge online';
     badge.innerHTML = `<span class="cloud-dot"></span><span>Online • ${esc(CloudDB.projectId)}</span>`;
-    badge.title = 'Đã kết nối Firebase Firestore thời gian thực (bản v5)';
+    badge.title = 'Đã kết nối Firebase Firestore thời gian thực (bản v6)';
   } else if (CloudDB.mode === 'error') {
     badge.className = 'cloud-badge error';
     badge.innerHTML = `<span class="cloud-dot"></span><span>Lỗi Online</span>`;
@@ -3891,6 +4007,7 @@ function handleLogout(forceSkipRemote = false) {
     CloudDB.updatePresence(currentUser.id, false);
   }
   currentUser = null;
+  topupDraft = { orderCode: '', qty: 10 };
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById('view-app').classList.add('hidden');
@@ -4675,53 +4792,227 @@ function downloadSingleDoc(idx) {
 }
 
 // =====================================================================
-// MODAL & VIEW THANH TOÁN QR (KHI HẾT LƯỢT / MUA THÊM LƯỢT)
+// MODAL & VIEW THANH TOÁN QR v6 (MÃ NẠP DUY NHẤT + KHÓA 1 ĐƠN CHỜ + ĐỐI CHIẾU)
 // =====================================================================
-function openPaymentModal(isOutOfTurns = false) {
-  const s = DB.settings;
-  const defaultQty = 10;
-  const memo = `${s.transferPrefix || 'ITEX'} ${makeCode(currentUser)} ${defaultQty}L`;
-  const amount = defaultQty * s.unitPrice;
-  const qrUrl = buildQrImageUrl(amount, memo);
+let topupDraft = { orderCode: '', qty: 10 };
 
-  showModal(isOutOfTurns ? 'Đã hết lượt trộn đề miễn phí!' : 'Nạp thêm lượt trộn đề (QR)', `
-    ${isOutOfTurns ? `<div class="alert-box alert-danger" style="margin-bottom:14px;">${ICONS.alert}<div>${esc(s.limitWarningMessage)}</div></div>` : ''}
-    <div class="grid-2" style="gap:18px;align-items:start;">
-      <div>
-        <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:13px;color:var(--text-secondary);">Đơn giá hiện hành</span>
-          <span class="badge badge-green" style="font-size:13px;">${formatVND(s.unitPrice)} / lượt</span>
+function generateUniqueOrderCode() {
+  const used = new Set();
+  for (const t of (DB.transactions || [])) {
+    if (t.orderCode) used.add(String(t.orderCode).trim().toUpperCase());
+    if (t.memo) {
+      const m = String(t.memo).match(/\b(\d{6})\b/);
+      if (m) used.add(m[1]);
+    }
+  }
+  for (let i = 0; i < 80; i++) {
+    const code = String(100000 + Math.floor(Math.random() * 900000));
+    if (!used.has(code)) return code;
+  }
+  return String(Date.now()).slice(-6);
+}
+
+function ensureTopupDraft(forceNew = false) {
+  const existsInTx = topupDraft.orderCode && DB.transactions.some(t => String(t.orderCode || '') === topupDraft.orderCode);
+  if (forceNew || !topupDraft.orderCode || existsInTx) {
+    topupDraft.orderCode = generateUniqueOrderCode();
+  }
+  if (!topupDraft.qty || topupDraft.qty < 1) topupDraft.qty = 10;
+  return topupDraft;
+}
+
+function makeTxMemo(orderCode, qty) {
+  const prefix = String((DB.settings && DB.settings.transferPrefix) || 'ITEX').trim().toUpperCase() || 'ITEX';
+  return `${prefix} ${orderCode} ${qty}L`;
+}
+
+function getMyPendingTx(userId) {
+  if (!userId) return null;
+  return DB.transactions.find(t => t.userId === userId && t.status === 'pending') || null;
+}
+
+function normAlphaNum(str) {
+  return String(str || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function doesTextMatchTxCode(inputText, tx) {
+  const raw = String(inputText || '').trim().toUpperCase();
+  if (!raw) return { matched: false, reason: 'Vui lòng nhập mã nạp tiền hoặc dán nội dung chuyển khoản.' };
+
+  const code = String((tx && tx.orderCode) || '').trim().toUpperCase();
+  const memoNorm = normAlphaNum((tx && tx.memo) || '');
+  const rawNorm = normAlphaNum(raw);
+
+  if (code) {
+    const re = /^\d+$/.test(code)
+      ? new RegExp('(^|[^0-9])' + code + '([^0-9]|$)')
+      : new RegExp('(^|[^A-Z0-9])' + code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Z0-9]|$)');
+    // Khớp mã đứng độc lập (VD: "482915", "ITEX 482915 10L", "MBVCB.123.ITEX 482915.CT")
+    if (re.test(raw)) return { matched: true, code };
+    // Hoặc khớp nguyên nội dung CK chuẩn khi ngân hàng tự xóa dấu cách (VD: "ITEX48291510L")
+    if (memoNorm.length >= 6 && rawNorm.includes(memoNorm)) return { matched: true, code };
+    return { matched: false, reason: `Không khớp! Nội dung vừa nhập chưa chứa đúng mã nạp tiền "${code}".` };
+  }
+
+  // Fallback cho đơn cũ từ v3/v5 chưa có trường orderCode riêng
+  if (memoNorm.length >= 4 && rawNorm.includes(memoNorm)) {
+    return { matched: true, code: (tx && tx.memo) || '' };
+  }
+  return { matched: false, reason: `Đơn cũ không có mã 6 số — vui lòng nhập đúng nội dung CK "${(tx && tx.memo) || ''}".` };
+}
+
+function getBankDuplicateWarning(inputText, currentTxId) {
+  const cleaned = normAlphaNum(inputText);
+  if (cleaned.length < 12) return '';
+  const dup = DB.transactions.find(t =>
+    t.id !== currentTxId &&
+    t.status === 'approved' &&
+    t.bankVerifiedMemo &&
+    normAlphaNum(t.bankVerifiedMemo) === cleaned
+  );
+  if (!dup) return '';
+  return `Cảnh báo: Nội dung đối chiếu này trùng hệt với đơn đã duyệt của ${dup.userName} (${dup.orderCode || dup.memo}, ${formatDateTime(dup.resolvedAt)}). Hãy kiểm tra kỹ sao kê để tránh duyệt trùng!`;
+}
+
+function formatTxStatusBadge(status) {
+  if (status === 'approved') return '<span class="badge badge-green">Đã duyệt</span>';
+  if (status === 'rejected') return '<span class="badge badge-red">Từ chối</span>';
+  if (status === 'cancelled') return '<span class="badge badge-gray">Đã hủy</span>';
+  return '<span class="badge badge-amber">Chờ duyệt</span>';
+}
+
+function renderPendingOrderCardHtml(tx, context = 'modal') {
+  const s = DB.settings;
+  const qrUrl = buildQrImageUrl(tx.amount, tx.memo);
+  const displayCode = tx.orderCode || '—';
+  const matchUser = tx.orderCode ? doesTextMatchTxCode(tx.userConfirmCode || '', tx).matched : false;
+
+  return `
+    <div class="pending-lock-card">
+      <div class="alert-box alert-warn" style="margin-bottom:14px;background:#fff;border-color:#fcd34d;">
+        ${ICONS.alert}
+        <div>
+          <strong>Bạn đang có 1 đơn nạp tiền đang chờ Admin đối chiếu &amp; duyệt.</strong><br/>
+          Mỗi tài khoản chỉ gửi tối đa <b>1 đơn Chờ duyệt</b> tại một thời điểm để tránh trùng lặp. Nếu bạn <b>chưa chuyển tiền</b> hoặc muốn đổi gói lượt, hãy bấm <b>Hủy đơn chờ</b> bên dưới.
         </div>
-        <div class="pkg-grid" id="modal-pkg-grid">
+      </div>
+
+      <div class="grid-2" style="gap:16px;align-items:start;">
+        <div>
+          <div class="order-code-card" style="background:#fff;">
+            <div class="order-code-head">
+              <span>Mã nạp tiền của đơn đang chờ</span>
+              <button type="button" class="btn-soft btn-xs" data-code="${esc(displayCode)}" onclick="copyText(this.dataset.code,'Đã sao chép mã nạp tiền!')">${ICONS.copy} Copy mã</button>
+            </div>
+            <div class="order-code-val">${esc(displayCode)}</div>
+          </div>
+
+          <div style="background:#fff;border:1px solid var(--border);border-radius:11px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;font-size:13px;margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;"><span>Số lượt đặt mua:</span><strong>+${tx.turns} lượt</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Số tiền cần CK:</span><strong style="color:#086843;font-size:16px;">${formatVND(tx.amount)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Trạng thái:</span>${formatTxStatusBadge(tx.status)}</div>
+            <div style="display:flex;justify-content:space-between;"><span>Mã bạn đã nhập:</span><span><code>${esc(tx.userConfirmCode || '—')}</code> ${matchUser ? '<b style="color:#059669;">✓</b>' : ''}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Gửi lúc:</span><span style="color:var(--text-secondary);">${formatDateTime(tx.createdAt)}</span></div>
+            ${tx.note ? `<div style="border-top:1px dashed var(--border);padding-top:6px;color:var(--text-secondary);"><b>Ghi chú:</b> ${esc(tx.note)}</div>` : ''}
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn-danger btn-sm" data-txid="${esc(tx.id)}" onclick="confirmCancelPendingTx(this.dataset.txid)">✕ Hủy đơn chờ</button>
+            <span style="font-size:11.5px;color:#78350f;">Hỗ trợ: <b>${esc(s.adminPhone)}</b></span>
+          </div>
+        </div>
+
+        <div class="qr-showcase" style="background:#fff;">
+          <div style="font-size:12px;font-weight:700;color:#0b5d40;margin-bottom:7px;">QUÉT LẠI MÃ QR NẾU BẠN CHƯA CHUYỂN</div>
+          <div class="qr-frame" style="width:${context === 'inline' ? '210' : '196'}px;height:${context === 'inline' ? '210' : '196'}px;">
+            <img src="${esc(qrUrl)}" alt="QR đơn đang chờ" />
+          </div>
+          ${s.qrMode === 'vietqr'
+            ? `<div style="font-size:12px;margin-bottom:7px;"><strong>${esc(s.bankCode)}</strong> • STK: <strong>${esc(s.bankAccountNo)}</strong> • ${esc(s.bankAccountName)}</div>`
+            : `<div style="font-size:12px;color:#9a3412;font-weight:600;margin-bottom:7px;">QR tĩnh: nhớ ghi đúng nội dung CK bên dưới!</div>`}
+          <div class="memo-box">
+            <span>${esc(tx.memo)}</span>
+            <button type="button" class="btn-soft btn-xs" data-memo="${esc(tx.memo)}" onclick="copyText(this.dataset.memo,'Đã sao chép nội dung CK!')">${ICONS.copy}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderTopupFormInnerHtml(prefix) {
+  const s = DB.settings;
+  const draft = ensureTopupDraft(false);
+  const qty = draft.qty || 10;
+  const amount = qty * s.unitPrice;
+  const memo = makeTxMemo(draft.orderCode, qty);
+  const qrUrl = buildQrImageUrl(amount, memo);
+  const qrSize = prefix === 'inline' ? 232 : 212;
+
+  return `
+    <div class="grid-2" style="gap:20px;align-items:start;">
+      <div>
+        <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <span style="font-size:13px;color:var(--text-secondary);">Đơn giá: <strong>${formatVND(s.unitPrice)} / lượt</strong></span>
+          <span class="badge badge-green">Còn ${currentUser.turnsRemaining} lượt</span>
+        </div>
+
+        <div class="pkg-grid" id="${prefix}-pkg-grid">
           ${[5, 10, 20, 50].map(q => `
-            <button type="button" class="pkg-chip ${q === defaultQty ? 'active' : ''}" onclick="setModalPayQty(${q}, this)">
+            <button type="button" class="pkg-chip ${q === qty ? 'active' : ''}" onclick="setPayQty('${prefix}', ${q}, this)">
               <strong>${q} lượt</strong>
               <span>${formatVND(q * s.unitPrice)}</span>
             </button>
           `).join('')}
         </div>
-        <div class="form-group">
+
+        <div class="form-group" style="margin-bottom:11px;">
           <label class="form-label">Hoặc nhập số lượt muốn mua</label>
-          <input type="number" class="field-input" id="modal-pay-qty" min="1" max="500" value="${defaultQty}" oninput="updateModalPayCalc()" />
+          <input type="number" class="field-input" id="${prefix}-pay-qty" min="1" max="500" value="${qty}" oninput="updatePayCalc('${prefix}')" />
         </div>
-        <div style="background:var(--primary-softer);border:1px solid #b6e3ce;border-radius:11px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:700;color:#0a5338;">Tổng thanh toán:</span>
-          <strong style="font-size:21px;color:#086843;" id="modal-pay-total">${formatVND(amount)}</strong>
+
+        <div style="background:var(--primary-softer);border:1px solid #b6e3ce;border-radius:11px;padding:11px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:700;color:#0a5338;">Số tiền cần thanh toán:</span>
+          <strong style="font-size:21px;color:#086843;" id="${prefix}-pay-total">${formatVND(amount)}</strong>
         </div>
-        <div class="form-group" style="margin-bottom:8px;">
+
+        <div class="order-code-card">
+          <div class="order-code-head">
+            <span>① Mã nạp tiền duy nhất cho lần này</span>
+            <button type="button" style="font-size:11px;font-weight:700;color:#b45309;text-decoration:underline;" onclick="regenerateTopupCode('${prefix}')">↻ Đổi mã khác</button>
+          </div>
+          <div class="order-code-row">
+            <span class="order-code-val" id="${prefix}-order-code">${esc(draft.orderCode)}</span>
+            <button type="button" class="btn-secondary btn-xs" style="border-color:#f59e0b;color:#92400e;" onclick="copyText(document.getElementById('${prefix}-order-code').textContent,'Đã sao chép mã nạp tiền!')">${ICONS.copy} Copy mã</button>
+          </div>
+          <div style="font-size:11.5px;color:#78350f;margin-top:4px;">Ghi mã này (hoặc nguyên dòng nội dung CK bên cạnh) khi chuyển khoản.</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label">② Nhập lại Mã nạp tiền để xác nhận gửi đơn <span style="color:var(--danger);">*</span></label>
+          <input type="text" class="field-input code-input-verify" id="${prefix}-confirm-code" placeholder="Nhập đúng mã ${esc(draft.orderCode)}..." autocomplete="off" oninput="updatePaySubmitState('${prefix}')" />
+          <div id="${prefix}-code-status" class="match-pill idle">Nhập đúng mã <b>${esc(draft.orderCode)}</b> ở khung vàng phía trên để mở khóa nút gửi.</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
           <label class="form-label">Ghi chú chuyển khoản (tùy chọn)</label>
-          <input type="text" class="field-input" id="modal-pay-note" placeholder="VD: Đã CK qua Vietcombank lúc 14h15..." />
+          <input type="text" class="field-input" id="${prefix}-pay-note" placeholder="VD: Chuyển từ Vietcombank lúc 14h15..." />
         </div>
-        <div style="font-size:12px;color:var(--text-secondary);line-height:1.55;">
-          Hỗ trợ nhanh: <b>${esc(s.adminContactName)}</b> — Zalo/SĐT: <b>${esc(s.adminPhone)}</b>
-          ${s.adminZaloUrl ? ` (<a href="${esc(s.adminZaloUrl)}" target="_blank" rel="noopener">Liên hệ ngay</a>)` : ''}
-        </div>
+
+        <label class="chk-inline" style="align-items:flex-start;margin-bottom:${prefix === 'inline' ? '12px' : '4px'};font-size:12.2px;line-height:1.45;">
+          <input type="checkbox" id="${prefix}-pay-ack" style="margin-top:2px;flex-shrink:0;" onchange="updatePaySubmitState('${prefix}')" />
+          <span>Tôi xác nhận <b>đã chuyển khoản thật</b> đúng số tiền kèm mã nạp tiền. Đơn chỉ được cộng lượt sau khi Admin đối chiếu sao kê ngân hàng; gửi xác nhận giả nhiều lần sẽ bị khóa tài khoản.</span>
+        </label>
+
+        ${prefix === 'inline' ? `
+          <button type="button" class="btn-primary btn-block" id="inline-pay-submit" disabled onclick="submitPaymentRequest('inline')">${ICONS.check} Tôi đã chuyển khoản — Gửi xác nhận nạp lượt</button>
+        ` : ''}
       </div>
 
       <div class="qr-showcase">
-        <div style="font-size:12.5px;font-weight:700;color:#0b5d40;margin-bottom:8px;">QUÉT MÃ QR ĐỂ THANH TOÁN</div>
-        <div class="qr-frame">
-          <img id="modal-qr-img" src="${esc(qrUrl)}" alt="QR thanh toán" onerror="this.alt='Không tải được ảnh VietQR khi ngoại tuyến. Vui lòng chuyển khoản theo thông tin bên dưới.';" />
+        <div style="font-size:12.5px;font-weight:800;color:#0b5d40;margin-bottom:8px;">QUÉT MÃ QR ĐỂ THANH TOÁN</div>
+        <div class="qr-frame" style="width:${qrSize}px;height:${qrSize}px;">
+          <img id="${prefix}-qr-img" src="${esc(qrUrl)}" alt="QR thanh toán" onerror="this.alt='Không tải được ảnh VietQR khi ngoại tuyến. Vui lòng chuyển khoản theo thông tin bên dưới.';" />
         </div>
         ${s.qrMode === 'vietqr' ? `
           <div style="font-size:12.5px;color:#243b33;margin-bottom:8px;">
@@ -4729,47 +5020,137 @@ function openPaymentModal(isOutOfTurns = false) {
             <button type="button" class="btn-soft btn-xs" data-acc="${esc(s.bankAccountNo)}" onclick="copyText(this.dataset.acc,'Đã sao chép STK!')">Copy</button><br/>
             Chủ TK: <strong>${esc(s.bankAccountName)}</strong>
           </div>
-        ` : `<div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">Quét mã QR của Admin để thanh toán đúng số tiền bên cạnh</div>`}
-        <div style="font-size:11.5px;color:var(--text-muted);text-align:left;margin-bottom:4px;font-weight:600;">Nội dung chuyển khoản:</div>
-        <div class="memo-box">
-          <span id="modal-pay-memo">${esc(memo)}</span>
-          <button type="button" class="btn-soft btn-xs" onclick="copyText(document.getElementById('modal-pay-memo').textContent,'Đã sao chép nội dung CK!')">${ICONS.copy}</button>
+        ` : `<div class="alert-box alert-warn" style="margin-bottom:8px;padding:7px 10px;font-size:11.5px;text-align:left;">QR ảnh tĩnh không tự điền nội dung — bạn vui lòng tự nhập đúng dòng <b>Nội dung chuyển khoản</b> dưới đây trên app ngân hàng!</div>`}
+        <div style="font-size:11.5px;color:var(--text-muted);text-align:left;margin-bottom:4px;font-weight:700;">Nội dung chuyển khoản (bắt buộc có mã nạp):</div>
+        <div class="memo-box" style="margin-bottom:8px;">
+          <span id="${prefix}-pay-memo">${esc(memo)}</span>
+          <button type="button" class="btn-soft btn-xs" onclick="copyText(document.getElementById('${prefix}-pay-memo').textContent,'Đã sao chép nội dung CK!')">${ICONS.copy}</button>
         </div>
+        <div style="font-size:11.5px;color:var(--text-secondary);">Hỗ trợ: <b>${esc(s.adminContactName)}</b> — Zalo/SĐT: <b>${esc(s.adminPhone)}</b>${s.adminZaloUrl ? ` (<a href="${esc(s.adminZaloUrl)}" target="_blank" rel="noopener">Nhắn tin</a>)` : ''}</div>
       </div>
     </div>
+  `;
+}
+
+function openPaymentModal(isOutOfTurns = false) {
+  const s = DB.settings;
+  const pendingTx = getMyPendingTx(currentUser && currentUser.id);
+  if (pendingTx) {
+    showModal('Đang có đơn nạp tiền chờ duyệt', renderPendingOrderCardHtml(pendingTx, 'modal'), `
+      <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
+      <button type="button" class="btn-danger" data-txid="${esc(pendingTx.id)}" onclick="confirmCancelPendingTx(this.dataset.txid)">Hủy đơn chờ</button>
+    `, true);
+    return;
+  }
+
+  ensureTopupDraft(false);
+  showModal(isOutOfTurns ? 'Đã hết lượt trộn đề miễn phí!' : 'Nạp thêm lượt trộn đề (QR)', `
+    ${isOutOfTurns ? `<div class="alert-box alert-danger" style="margin-bottom:14px;">${ICONS.alert}<div>${esc(s.limitWarningMessage)}</div></div>` : ''}
+    ${renderTopupFormInnerHtml('modal')}
   `, `
     <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
-    <button type="button" class="btn-primary" onclick="submitPaymentRequest('modal')">${ICONS.check} Tôi đã chuyển khoản — Gửi xác nhận</button>
+    <button type="button" class="btn-primary" id="modal-pay-submit" disabled onclick="submitPaymentRequest('modal')">${ICONS.check} Tôi đã chuyển khoản — Gửi xác nhận</button>
   `, true);
+  updatePaySubmitState('modal');
 }
 
-function setModalPayQty(qty, btn) {
-  document.getElementById('modal-pay-qty').value = qty;
-  document.querySelectorAll('#modal-pkg-grid .pkg-chip').forEach(el => el.classList.remove('active'));
-  btn.classList.add('active');
-  updateModalPayCalc();
+function setPayQty(prefix, qty, btn) {
+  const inp = document.getElementById(`${prefix}-pay-qty`);
+  if (inp) inp.value = qty;
+  document.querySelectorAll(`#${prefix}-pkg-grid .pkg-chip`).forEach(el => el.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  updatePayCalc(prefix);
 }
 
-function updateModalPayCalc() {
+function updatePayCalc(prefix) {
+  const el = document.getElementById(`${prefix}-pay-qty`);
+  if (!el) return;
+  const draft = ensureTopupDraft(false);
+  const qty = Math.max(1, Math.min(500, parseInt(el.value, 10) || 1));
+  draft.qty = qty;
   const s = DB.settings;
-  const qty = Math.max(1, parseInt(document.getElementById('modal-pay-qty').value, 10) || 1);
   const amount = qty * s.unitPrice;
-  const memo = `${s.transferPrefix || 'ITEX'} ${makeCode(currentUser)} ${qty}L`;
-  document.getElementById('modal-pay-total').textContent = formatVND(amount);
-  document.getElementById('modal-pay-memo').textContent = memo;
-  const img = document.getElementById('modal-qr-img');
-  if (img) img.src = buildQrImageUrl(amount, memo);
+  const memo = makeTxMemo(draft.orderCode, qty);
+  const totEl = document.getElementById(`${prefix}-pay-total`);
+  const memoEl = document.getElementById(`${prefix}-pay-memo`);
+  const imgEl = document.getElementById(`${prefix}-qr-img`);
+  if (totEl) totEl.textContent = formatVND(amount);
+  if (memoEl) memoEl.textContent = memo;
+  if (imgEl) imgEl.src = buildQrImageUrl(amount, memo);
+}
+
+function regenerateTopupCode(prefix) {
+  ensureTopupDraft(true);
+  const codeEl = document.getElementById(`${prefix}-order-code`);
+  const inpEl = document.getElementById(`${prefix}-confirm-code`);
+  if (codeEl) codeEl.textContent = topupDraft.orderCode;
+  if (inpEl) {
+    inpEl.value = '';
+    inpEl.placeholder = `Nhập đúng mã ${topupDraft.orderCode}...`;
+  }
+  updatePayCalc(prefix);
+  updatePaySubmitState(prefix);
+  toast(`Đã tạo mã nạp tiền mới: ${topupDraft.orderCode}`, 'info');
+}
+
+function updatePaySubmitState(prefix) {
+  const inp = document.getElementById(`${prefix}-confirm-code`);
+  const statusEl = document.getElementById(`${prefix}-code-status`);
+  const ack = document.getElementById(`${prefix}-pay-ack`);
+  const btn = document.getElementById(`${prefix}-pay-submit`);
+  if (!inp || !statusEl) return;
+
+  const draft = ensureTopupDraft(false);
+  const val = (inp.value || '').trim();
+  const check = doesTextMatchTxCode(val, { orderCode: draft.orderCode, memo: makeTxMemo(draft.orderCode, draft.qty) });
+
+  if (!val) {
+    statusEl.className = 'match-pill idle';
+    statusEl.innerHTML = `Nhập đúng mã <b>${esc(draft.orderCode)}</b> ở khung vàng phía trên để mở khóa nút gửi.`;
+  } else if (check.matched) {
+    statusEl.className = 'match-pill ok';
+    statusEl.innerHTML = `✓ Đã khớp mã nạp tiền <b>${esc(draft.orderCode)}</b>!`;
+  } else {
+    statusEl.className = 'match-pill bad';
+    statusEl.innerHTML = `✕ Chưa khớp! Vui lòng nhập đúng mã <b>${esc(draft.orderCode)}</b>.`;
+  }
+
+  if (btn) btn.disabled = !(check.matched && ack && ack.checked);
 }
 
 async function submitPaymentRequest(prefix = 'modal') {
+  const btn = document.getElementById(`${prefix}-pay-submit`);
+  if (btn) btn.disabled = true;
   try {
-    const qtyEl = document.getElementById(prefix === 'inline' ? 'inline-pay-qty' : 'modal-pay-qty');
-    const noteEl = document.getElementById(prefix === 'inline' ? 'inline-pay-note' : 'modal-pay-note');
-    const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
+    const qtyEl = document.getElementById(`${prefix}-pay-qty`);
+    const noteEl = document.getElementById(`${prefix}-pay-note`);
+    const confirmEl = document.getElementById(`${prefix}-confirm-code`);
+    const ackEl = document.getElementById(`${prefix}-pay-ack`);
+
+    const draft = ensureTopupDraft(false);
+    const qty = Math.max(1, Math.min(500, parseInt(qtyEl && qtyEl.value, 10) || 1));
+    const enteredCode = (confirmEl && confirmEl.value || '').trim().toUpperCase();
     const s = DB.settings;
-    const memo = `${s.transferPrefix || 'ITEX'} ${makeCode(currentUser)} ${qty}L`;
+    const memo = makeTxMemo(draft.orderCode, qty);
+
+    const check = doesTextMatchTxCode(enteredCode, { orderCode: draft.orderCode, memo });
+    if (!check.matched) {
+      toast(`Mã nạp tiền chưa khớp! Vui lòng nhập đúng mã ${draft.orderCode}.`, 'error');
+      updatePaySubmitState(prefix);
+      return;
+    }
+    if (!ackEl || !ackEl.checked) {
+      toast('Vui lòng tích xác nhận bạn đã chuyển khoản thực tế kèm đúng mã nạp tiền.', 'warn');
+      updatePaySubmitState(prefix);
+      return;
+    }
+
     const tx = {
       id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      orderCode: draft.orderCode,
+      userConfirmCode: enteredCode,
+      bankVerifiedMemo: '',
+      rejectReason: '',
       userId: currentUser.id,
       userName: currentUser.name,
       userEmail: currentUser.email,
@@ -4782,12 +5163,46 @@ async function submitPaymentRequest(prefix = 'modal') {
       createdAt: Date.now(),
       resolvedAt: null,
     };
-    await CloudDB.saveTransaction(tx);
-    closeModal();
-    toast('Đã gửi yêu cầu xác nhận! Admin sẽ duyệt và cộng lượt cho bạn sớm nhất.', 'success');
+    await CloudDB.createTransactionIfNoPending(tx);
+    topupDraft = { orderCode: '', qty: 10 };
+    if (prefix === 'modal') closeModal();
+    toast(`Đã gửi đơn nạp tiền (Mã: ${tx.orderCode})! Chờ Admin đối chiếu sao kê để cộng lượt.`, 'success');
     if (currentTab === 'user-topup') renderCurrentTab();
   } catch (e) {
     toast('Không thể gửi yêu cầu: ' + CloudDB.translateError(e), 'error');
+    if (e && e.code === 'itex/has-pending' && currentTab === 'user-topup') renderCurrentTab();
+    updatePaySubmitState(prefix);
+  }
+}
+
+function confirmCancelPendingTx(txId) {
+  const tx = DB.transactions.find(t => t.id === txId);
+  if (!tx) return;
+  showModal('Xác nhận hủy đơn chờ duyệt', `
+    <div class="alert-box alert-danger" style="margin-bottom:10px;">
+      ${ICONS.alert}
+      <div><b>Chỉ hủy nếu bạn CHƯA chuyển tiền!</b> Nếu bạn đã chuyển khoản rồi, hãy giữ nguyên đơn mã <code>${esc(tx.orderCode || tx.memo)}</code> để Admin đối chiếu và cộng lượt.</div>
+    </div>
+    <p style="font-size:13px;color:var(--text-secondary);">Hủy đơn <strong>+${tx.turns} lượt (${formatVND(tx.amount)})</strong> để tạo đơn mới với mã nạp tiền mới?</p>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Giữ nguyên đơn</button>
+    <button type="button" class="btn-danger" data-txid="${esc(tx.id)}" onclick="doCancelPendingTx(this.dataset.txid)">Xác nhận hủy đơn</button>
+  `);
+}
+
+async function doCancelPendingTx(txId) {
+  try {
+    const res = await CloudDB.cancelTransactionAtomic(txId, currentUser.id);
+    closeModal();
+    if (!res) {
+      toast('Đơn này đã được xử lý trước đó.', 'info');
+    } else {
+      topupDraft = { orderCode: '', qty: 10 };
+      toast('Đã hủy đơn chờ duyệt. Bạn có thể tạo đơn nạp mới.', 'info');
+    }
+    if (currentTab === 'user-topup') renderCurrentTab();
+  } catch (e) {
+    toast('Không hủy được đơn: ' + CloudDB.translateError(e), 'error');
   }
 }
 
@@ -4795,74 +5210,34 @@ async function submitPaymentRequest(prefix = 'modal') {
 // CÁC TAB KHÁC CỦA USER
 // =====================================================================
 function renderUserTopup() {
-  const s = DB.settings;
+  const pendingTx = getMyPendingTx(currentUser && currentUser.id);
   const myTxs = DB.transactions.filter(t => t.userId === currentUser.id);
-  const txRows = myTxs.map(t => {
-    const badge = t.status === 'approved' ? '<span class="badge badge-green">Đã duyệt</span>'
-      : t.status === 'rejected' ? '<span class="badge badge-red">Từ chối</span>'
-      : '<span class="badge badge-amber">Chờ duyệt</span>';
-    return `<tr>
-      <td><strong>${esc(t.memo)}</strong></td>
-      <td>+${t.turns} lượt</td>
-      <td><strong>${formatVND(t.amount)}</strong></td>
-      <td>${badge}</td>
-      <td style="font-size:12px;color:var(--text-secondary);">${formatDateTime(t.createdAt)}</td>
-    </tr>`;
-  }).join('');
+  const txRows = myTxs.map(t => `<tr>
+    <td><strong style="font-family:monospace;font-size:13px;">${esc(t.orderCode || '—')}</strong></td>
+    <td><code>${esc(t.memo)}</code></td>
+    <td>+${t.turns} lượt</td>
+    <td><strong>${formatVND(t.amount)}</strong></td>
+    <td>
+      ${formatTxStatusBadge(t.status)}
+      ${t.status === 'rejected' && t.rejectReason ? `<div style="font-size:11px;color:#b91c1c;margin-top:3px;">Lý do: ${esc(t.rejectReason)}</div>` : ''}
+    </td>
+    <td style="font-size:12px;color:var(--text-secondary);">${formatDateTime(t.createdAt)}</td>
+  </tr>`).join('');
 
   return `
     <div class="panel-card">
-      <div class="grid-2" style="gap:24px;align-items:start;">
-        <div>
-          <h3 style="font-size:17px;font-weight:800;margin-bottom:6px;">Mua thêm lượt trộn đề</h3>
-          <p style="color:var(--text-secondary);font-size:13px;margin-bottom:14px;">
-            Số lượt hiện còn: <strong style="color:${currentUser.turnsRemaining > 0 ? 'var(--primary)' : 'var(--danger)'};">${currentUser.turnsRemaining} lượt</strong> &bull;
-            Đơn giá: <strong>${formatVND(s.unitPrice)} / lượt</strong>
-          </p>
-          <div class="pkg-grid" id="inline-pkg-grid">
-            ${[5, 10, 20, 50].map(q => `
-              <button type="button" class="pkg-chip ${q === 10 ? 'active' : ''}" onclick="document.getElementById('inline-pay-qty').value=${q};document.querySelectorAll('#inline-pkg-grid .pkg-chip').forEach(x=>x.classList.remove('active'));this.classList.add('active');updateInlineTopupCalc();">
-                <strong>${q} lượt</strong>
-                <span>${formatVND(q * s.unitPrice)}</span>
-              </button>
-            `).join('')}
-          </div>
-          <div class="form-group">
-            <label class="form-label">Số lượt cần mua</label>
-            <input type="number" class="field-input" id="inline-pay-qty" min="1" max="500" value="10" oninput="updateInlineTopupCalc()" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Ghi chú giao dịch (tên người gửi / giờ chuyển)</label>
-            <input type="text" class="field-input" id="inline-pay-note" placeholder="VD: Đã chuyển từ MB lúc 10:15" />
-          </div>
-          <div style="background:var(--primary-softer);border:1px solid #b6e3ce;border-radius:12px;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <span style="font-weight:700;">Số tiền cần thanh toán</span>
-            <strong style="font-size:22px;color:#086843;" id="inline-pay-total">${formatVND(10 * s.unitPrice)}</strong>
-          </div>
-          <button type="button" class="btn-primary btn-block" onclick="submitPaymentRequest('inline')">${ICONS.check} Tôi đã chuyển khoản — Gửi xác nhận nạp lượt</button>
-        </div>
-
-        <div class="qr-showcase">
-          <div style="font-size:13px;font-weight:800;color:#0b5d40;margin-bottom:10px;">MÃ QR THANH TOÁN TỰ ĐỘNG</div>
-          <div class="qr-frame" style="width:240px;height:240px;">
-            <img id="inline-qr-img" src="${esc(buildQrImageUrl(10 * s.unitPrice, `${s.transferPrefix} ${makeCode(currentUser)} 10L`))}" alt="QR" />
-          </div>
-          ${s.qrMode === 'vietqr' ? `<div style="font-size:13px;margin-bottom:10px;"><strong>${esc(s.bankCode)}</strong> • <strong>${esc(s.bankAccountNo)}</strong> • ${esc(s.bankAccountName)}</div>` : ''}
-          <div class="memo-box" style="margin-bottom:10px;">
-            <span id="inline-pay-memo">${esc(s.transferPrefix)} ${esc(makeCode(currentUser))} 10L</span>
-            <button type="button" class="btn-soft btn-xs" onclick="copyText(document.getElementById('inline-pay-memo').textContent,'Đã sao chép!')">${ICONS.copy}</button>
-          </div>
-          <div style="font-size:12px;color:var(--text-secondary);">Liên hệ hỗ trợ: <b>${esc(s.adminPhone)}</b> | ${esc(s.adminEmail)}</div>
-        </div>
+      <div class="panel-header" style="margin-bottom:12px;">
+        <div class="panel-title"><span class="icon-tag">${ICONS.qr}</span> ${pendingTx ? 'Đơn nạp tiền đang chờ đối chiếu' : 'Mua thêm lượt trộn đề'}</div>
       </div>
+      ${pendingTx ? renderPendingOrderCardHtml(pendingTx, 'inline') : renderTopupFormInnerHtml('inline')}
     </div>
 
     <div class="panel-card">
       <div class="panel-header"><div class="panel-title">Lịch sử giao dịch của bạn</div></div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Nội dung CK</th><th>Số lượt</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
-          <tbody>${txRows || '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">Bạn chưa có giao dịch nạp lượt nào.</td></tr>'}</tbody>
+          <thead><tr><th>Mã nạp</th><th>Nội dung CK</th><th>Số lượt</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
+          <tbody>${txRows || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Bạn chưa có giao dịch nạp lượt nào.</td></tr>'}</tbody>
         </table>
       </div>
     </div>
@@ -4870,15 +5245,8 @@ function renderUserTopup() {
 }
 
 function updateInlineTopupCalc() {
-  const el = document.getElementById('inline-pay-qty');
-  if (!el) return;
-  const qty = Math.max(1, parseInt(el.value, 10) || 1);
-  const s = DB.settings;
-  const amount = qty * s.unitPrice;
-  const memo = `${s.transferPrefix || 'ITEX'} ${makeCode(currentUser)} ${qty}L`;
-  document.getElementById('inline-pay-total').textContent = formatVND(amount);
-  document.getElementById('inline-pay-memo').textContent = memo;
-  document.getElementById('inline-qr-img').src = buildQrImageUrl(amount, memo);
+  updatePayCalc('inline');
+  updatePaySubmitState('inline');
 }
 
 function renderUserHistory() {
@@ -5006,9 +5374,9 @@ function renderAdminOverview() {
   return `
     ${CloudDB.mode === 'online'
       ? `<div class="alert-box alert-success" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
-          <div><strong>🟢 Đang đồng bộ Online thời gian thực (Firebase Firestore — v5)</strong> — Project: <code>${esc(CloudDB.projectId)}</code>. Mọi thay đổi mật khẩu Admin, mã QR, đơn giá, tài khoản và trạng thái online đều cập nhật tức thời.</div>
+          <div><strong>🟢 Đang đồng bộ Online thời gian thực (Firebase Firestore — v6)</strong> — Project: <code>${esc(CloudDB.projectId)}</code>. Đã bật mã nạp duy nhất, giới hạn 1 đơn chờ &amp; đối chiếu mã khi duyệt.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn-soft btn-xs" onclick="openFirestoreRulesV5Modal()">Xem firestore.rules</button>
+            <button type="button" class="btn-soft btn-xs" onclick="openFirestoreRulesV6Modal()">Xem firestore.rules</button>
             <button type="button" class="btn-secondary btn-xs" onclick="manualCloudRefresh()">Làm mới</button>
           </div>
         </div>`
@@ -5069,11 +5437,12 @@ function renderAdminOverview() {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #fde68a;background:#fffbeb;border-radius:11px;margin-bottom:8px;flex-wrap:wrap;">
             <div>
               <strong>${esc(t.userName)}</strong> <span style="font-size:12px;color:var(--text-secondary);">(${esc(t.userEmail)})</span><br/>
-              <span style="font-size:12.5px;">Mua <b>+${t.turns} lượt</b> = <b>${formatVND(t.amount)}</b> &bull; Mã: <code>${esc(t.memo)}</code></span>
+              <span style="font-size:12.5px;">Mua <b>+${t.turns} lượt</b> = <b>${formatVND(t.amount)}</b> &bull; Mã nạp: <b style="font-family:monospace;color:#92400e;">${esc(t.orderCode || 'Đơn cũ')}</b></span><br/>
+              <span style="font-size:11.5px;color:var(--text-secondary);">CK: <code>${esc(t.memo)}</code> | Khách nhập: <code>${esc(t.userConfirmCode || '—')}</code></span>
             </div>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn-primary btn-xs" onclick="resolveTransaction('${t.id}','approved')">✓ Duyệt</button>
-              <button type="button" class="btn-danger btn-xs" onclick="resolveTransaction('${t.id}','rejected')">✕ Từ chối</button>
+              <button type="button" class="btn-primary btn-xs" data-txid="${esc(t.id)}" onclick="openApproveTxModal(this.dataset.txid)">✓ Đối chiếu &amp; Duyệt</button>
+              <button type="button" class="btn-danger btn-xs" data-txid="${esc(t.id)}" onclick="openRejectTxModal(this.dataset.txid)">✕ Từ chối</button>
             </div>
           </div>
         `).join('') : '<p style="color:var(--text-muted);font-size:13px;padding:10px 0;">Không có đơn nạp tiền nào đang chờ duyệt.</p>'}
@@ -5354,21 +5723,32 @@ async function confirmDeleteUser(userId) {
 function renderAdminPayments() {
   const txs = DB.transactions.filter(t => adminTxFilter === 'all' || t.status === adminTxFilter);
   const rows = txs.map(t => {
-    const badge = t.status === 'approved' ? '<span class="badge badge-green">Đã duyệt</span>'
-      : t.status === 'rejected' ? '<span class="badge badge-red">Từ chối</span>'
-      : '<span class="badge badge-amber">Chờ duyệt</span>';
+    const userMatch = t.userConfirmCode ? doesTextMatchTxCode(t.userConfirmCode, t).matched : false;
     return `<tr>
       <td><strong>${esc(t.userName)}</strong><br/><span style="font-size:11.5px;color:var(--text-muted);">${esc(t.userEmail)}</span></td>
-      <td><code>${esc(t.memo)}</code><br/><span style="font-size:11.5px;color:var(--text-secondary);">${esc(t.note)}</span></td>
+      <td>
+        ${t.orderCode
+          ? `<span class="badge badge-amber" style="font-family:monospace;font-size:12px;">Mã: ${esc(t.orderCode)}</span><br/>`
+          : `<span class="badge badge-gray" style="font-size:10.5px;">Đơn cũ</span><br/>`}
+        <code style="font-size:12px;">${esc(t.memo)}</code>
+        ${t.note ? `<div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${esc(t.note)}</div>` : ''}
+      </td>
+      <td style="font-size:12px;">
+        <div>Khách nhập: <code>${esc(t.userConfirmCode || '—')}</code> ${t.userConfirmCode ? (userMatch ? '<b style="color:#059669;">✓</b>' : '<b style="color:#dc2626;">✕</b>') : ''}</div>
+        ${t.bankVerifiedMemo ? `<div style="color:#065f46;margin-top:2px;">Bank: <code>${esc(t.bankVerifiedMemo)}</code></div>` : ''}
+      </td>
       <td><strong>+${t.turns} lượt</strong><br/><span style="font-size:11px;color:var(--text-muted);">${formatVND(t.unitPrice)}/lượt</span></td>
       <td><strong style="color:var(--primary);">${formatVND(t.amount)}</strong></td>
-      <td>${badge}</td>
+      <td>
+        ${formatTxStatusBadge(t.status)}
+        ${t.status === 'rejected' && t.rejectReason ? `<div style="font-size:11px;color:#b91c1c;margin-top:3px;">${esc(t.rejectReason)}</div>` : ''}
+      </td>
       <td style="font-size:12px;color:var(--text-secondary);">${formatDateTime(t.createdAt)}</td>
       <td>
         ${t.status === 'pending' ? `
-          <div style="display:flex;gap:5px;">
-            <button type="button" class="btn-primary btn-xs" onclick="resolveTransaction('${t.id}','approved')">✓ Duyệt</button>
-            <button type="button" class="btn-danger btn-xs" onclick="resolveTransaction('${t.id}','rejected')">✕</button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-xs" data-txid="${esc(t.id)}" onclick="openApproveTxModal(this.dataset.txid)">✓ Đối chiếu &amp; Duyệt</button>
+            <button type="button" class="btn-danger btn-xs" data-txid="${esc(t.id)}" onclick="openRejectTxModal(this.dataset.txid)">✕</button>
           </div>
         ` : `<span style="font-size:11.5px;color:var(--text-muted);">${t.resolvedAt ? formatDateTime(t.resolvedAt) : '—'}</span>`}
       </td>
@@ -5379,7 +5759,7 @@ function renderAdminPayments() {
     <div class="panel-card">
       <div class="panel-header">
         <div class="filter-pills">
-          ${[['all', 'Tất cả'], ['pending', 'Chờ duyệt'], ['approved', 'Đã duyệt'], ['rejected', 'Từ chối']].map(([k, l]) =>
+          ${[['all', 'Tất cả'], ['pending', 'Chờ duyệt'], ['approved', 'Đã duyệt'], ['rejected', 'Từ chối'], ['cancelled', 'Đã hủy']].map(([k, l]) =>
             `<button type="button" class="pill-btn ${adminTxFilter === k ? 'active' : ''}" onclick="adminTxFilter='${k}';renderCurrentTab();">${l}</button>`
           ).join('')}
         </div>
@@ -5387,41 +5767,186 @@ function renderAdminPayments() {
       </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Người dùng</th><th>Nội dung &amp; Ghi chú</th><th>Số lượt</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th><th>Duyệt</th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">Không có giao dịch nào.</td></tr>'}</tbody>
+          <thead><tr><th>Người dùng</th><th>Mã nạp &amp; Nội dung CK</th><th>Đối chiếu mã</th><th>Số lượt</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th><th>Thao tác</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">Không có giao dịch nào.</td></tr>'}</tbody>
         </table>
       </div>
     </div>
   `;
 }
 
-async function resolveTransaction(txId, status) {
+function openApproveTxModal(txId) {
+  const tx = DB.transactions.find(t => t.id === txId);
+  if (!tx || tx.status !== 'pending') {
+    toast('Đơn này không còn ở trạng thái Chờ duyệt.', 'info');
+    renderCurrentTab();
+    return;
+  }
+  const hasOrderCode = Boolean(tx.orderCode);
+  const userMatched = tx.userConfirmCode ? doesTextMatchTxCode(tx.userConfirmCode, tx).matched : false;
+
+  showModal(`Đối chiếu & Duyệt đơn: ${tx.userName}`, `
+    <div style="background:#f6fbf8;border:1px solid var(--border);border-radius:11px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px;">
+      <div>
+        <strong>${esc(tx.userName)}</strong> (${esc(tx.userEmail)})<br/>
+        <span style="color:var(--text-secondary);">Gửi lúc: ${formatDateTime(tx.createdAt)}${tx.note ? ` • Ghi chú: ${esc(tx.note)}` : ''}</span>
+      </div>
+      <div style="text-align:right;">
+        <strong style="font-size:18px;color:#086843;">${formatVND(tx.amount)}</strong><br/>
+        <span class="badge badge-green">+${tx.turns} lượt trộn</span>
+      </div>
+    </div>
+
+    <div class="tx-compare-grid">
+      <div class="tx-cmp-box" style="border-color:#f59e0b;background:#fffbeb;">
+        <div class="tx-cmp-label">1. Mã nạp của đơn</div>
+        <div class="tx-cmp-val" style="color:#92400e;">${esc(tx.orderCode || 'Đơn cũ')}</div>
+        <div style="font-size:11.5px;color:#78350f;margin-top:3px;">Nội dung CK chuẩn: <code>${esc(tx.memo)}</code></div>
+      </div>
+      <div class="tx-cmp-box">
+        <div class="tx-cmp-label">2. Mã khách đã nhập</div>
+        <div class="tx-cmp-val">${esc(tx.userConfirmCode || '—')}</div>
+        <div style="font-size:11.5px;margin-top:3px;font-weight:700;color:${!tx.userConfirmCode ? '#64748b' : (userMatched ? '#059669' : '#dc2626')};">
+          ${!tx.userConfirmCode ? 'Đơn cũ chưa lưu mã nhập' : (userMatched ? '✓ Khớp với mã đơn' : '✕ Không khớp mã đơn!')}
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-bottom:10px;">
+      <label class="form-label">3. Dán nội dung chuyển khoản (hoặc nhập mã) từ app ngân hàng để đối chiếu <span style="color:var(--danger);">*</span></label>
+      <input type="text" class="field-input code-input-verify" id="adm-verify-input" data-txid="${esc(tx.id)}" placeholder="${hasOrderCode ? `VD: ${esc(tx.memo)} hoặc ${esc(tx.orderCode)}` : `Nhập đúng: ${esc(tx.memo)}`}" autocomplete="off" oninput="updateAdminVerifyState(this.dataset.txid)" />
+      <div id="adm-verify-status" class="match-pill idle">Nhập mã hoặc dán nội dung CK thực tế trên biến động số dư để hệ thống tự đối chiếu.</div>
+      <div id="adm-verify-dup-warn" class="alert-box alert-danger" style="display:none;margin-top:8px;font-size:12px;padding:8px 11px;"></div>
+    </div>
+
+    <label class="chk-inline" style="align-items:flex-start;font-size:12.5px;line-height:1.45;">
+      <input type="checkbox" id="adm-verify-money" data-txid="${esc(tx.id)}" style="margin-top:2px;flex-shrink:0;" onchange="updateAdminVerifyState(this.dataset.txid)" />
+      <span>Tôi đã mở app ngân hàng và xác nhận <b>tiền thật (+${formatVND(tx.amount)}) đã vào tài khoản</b> khớp với giao dịch này.</span>
+    </label>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
+    <button type="button" class="btn-danger" data-txid="${esc(tx.id)}" onclick="openRejectTxModal(this.dataset.txid)">Từ chối đơn</button>
+    <button type="button" class="btn-primary" id="btn-adm-approve-confirm" disabled data-txid="${esc(tx.id)}" onclick="submitApproveTx(this.dataset.txid)">${ICONS.check} Khớp mã — Duyệt &amp; Cộng lượt</button>
+  `, true);
+}
+
+function updateAdminVerifyState(txId) {
+  const tx = DB.transactions.find(t => t.id === txId);
+  const inp = document.getElementById('adm-verify-input');
+  const statusEl = document.getElementById('adm-verify-status');
+  const dupEl = document.getElementById('adm-verify-dup-warn');
+  const moneyChk = document.getElementById('adm-verify-money');
+  const btn = document.getElementById('btn-adm-approve-confirm');
+  if (!tx || !inp || !statusEl) return;
+
+  const val = (inp.value || '').trim();
+  const check = doesTextMatchTxCode(val, tx);
+  if (!val) {
+    statusEl.className = 'match-pill idle';
+    statusEl.innerHTML = 'Nhập mã hoặc dán nội dung CK thực tế trên biến động số dư để hệ thống tự đối chiếu.';
+  } else if (check.matched) {
+    statusEl.className = 'match-pill ok';
+    statusEl.innerHTML = `✓ ĐÃ KHỚP mã nạp tiền <b>${esc(check.code)}</b> trong nội dung chuyển khoản!`;
+  } else {
+    statusEl.className = 'match-pill bad';
+    statusEl.innerHTML = `✕ ${esc(check.reason)}`;
+  }
+
+  const dupWarn = val ? getBankDuplicateWarning(val, txId) : '';
+  if (dupEl) {
+    dupEl.style.display = dupWarn ? 'flex' : 'none';
+    dupEl.textContent = dupWarn;
+  }
+
+  if (btn) btn.disabled = !(check.matched && moneyChk && moneyChk.checked);
+}
+
+async function submitApproveTx(txId) {
+  const btn = document.getElementById('btn-adm-approve-confirm');
+  if (btn) btn.disabled = true;
   try {
-    const tx = await CloudDB.resolveTransactionAtomic(txId, status);
-    if (!tx) {
-      toast('Giao dịch này đã được xử lý trước đó.', 'info');
-      renderCurrentTab();
+    const inp = document.getElementById('adm-verify-input');
+    const moneyChk = document.getElementById('adm-verify-money');
+    const bankMemo = (inp ? inp.value : '').trim();
+    if (!moneyChk || !moneyChk.checked) {
+      toast('Vui lòng tích xác nhận đã nhận tiền thật trên app ngân hàng.', 'warn');
+      updateAdminVerifyState(txId);
       return;
     }
-    if (status === 'approved') {
-      toast(`Đã duyệt +${tx.turns} lượt (${formatVND(tx.amount)}) cho ${tx.userName}!`, 'success');
+    const tx = await CloudDB.resolveTransactionAtomic(txId, 'approved', { bankVerifiedMemo: bankMemo });
+    closeModal();
+    if (!tx) {
+      toast('Giao dịch này đã được xử lý trước đó.', 'info');
     } else {
-      toast(`Đã từ chối yêu cầu ${tx.memo}.`, 'warn');
+      toast(`Đã đối chiếu & duyệt +${tx.turns} lượt (${formatVND(tx.amount)}) cho ${tx.userName}!`, 'success');
     }
     renderSidebar();
     renderCurrentTab();
   } catch (e) {
-    toast('Lỗi xử lý giao dịch: ' + CloudDB.translateError(e), 'error');
+    toast('Không duyệt được đơn: ' + CloudDB.translateError(e), 'error');
+    updateAdminVerifyState(txId);
+  }
+}
+
+function openRejectTxModal(txId) {
+  const tx = DB.transactions.find(t => t.id === txId);
+  if (!tx || tx.status !== 'pending') return;
+  const presets = [
+    'Chưa nhận được tiền trong tài khoản',
+    'Không khớp mã nạp tiền / nội dung CK',
+    'Số tiền chuyển chưa đủ',
+    'Đơn ảo / gửi trùng lặp',
+  ];
+  showModal(`Từ chối đơn mã ${tx.orderCode || tx.memo}`, `
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
+      Người gửi: <b>${esc(tx.userName)}</b> &bull; Gói: <b>+${tx.turns} lượt (${formatVND(tx.amount)})</b>
+    </p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      ${presets.map(r => `<button type="button" class="reject-preset-btn" data-reason="${esc(r)}" onclick="document.getElementById('adm-reject-reason').value=this.dataset.reason">${esc(r)}</button>`).join('')}
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label">Lý do từ chối (hiển thị cho khách xem)</label>
+      <input type="text" class="field-input" id="adm-reject-reason" value="Chưa nhận được tiền trong tài khoản" />
+    </div>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button>
+    <button type="button" class="btn-danger" data-txid="${esc(tx.id)}" onclick="submitRejectTx(this.dataset.txid)">Xác nhận từ chối đơn</button>
+  `);
+}
+
+async function submitRejectTx(txId) {
+  try {
+    const reason = (document.getElementById('adm-reject-reason').value || '').trim();
+    const tx = await CloudDB.resolveTransactionAtomic(txId, 'rejected', { rejectReason: reason });
+    closeModal();
+    if (!tx) {
+      toast('Giao dịch này đã được xử lý trước đó.', 'info');
+    } else {
+      toast(`Đã từ chối đơn ${tx.orderCode || tx.memo}.`, 'warn');
+    }
+    renderSidebar();
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi từ chối đơn: ' + CloudDB.translateError(e), 'error');
   }
 }
 
 function exportPaymentsExcel() {
   if (typeof XLSX === 'undefined') { toast('SheetJS chưa sẵn sàng.', 'error'); return; }
   const rows = DB.transactions.map(t => ({
-    'Người dùng': t.userName, 'Email': t.userEmail, 'Nội dung CK': t.memo,
-    'Số lượt': t.turns, 'Đơn giá': t.unitPrice, 'Số tiền (VNĐ)': t.amount,
-    'Trạng thái': t.status === 'approved' ? 'Đã duyệt' : t.status === 'rejected' ? 'Từ chối' : 'Chờ duyệt',
+    'Người dùng': t.userName,
+    'Email': t.userEmail,
+    'Mã nạp tiền': t.orderCode || '',
+    'Nội dung CK': t.memo,
+    'Mã khách nhập': t.userConfirmCode || '',
+    'Đối chiếu Bank': t.bankVerifiedMemo || '',
+    'Số lượt': t.turns,
+    'Đơn giá': t.unitPrice,
+    'Số tiền (VNĐ)': t.amount,
+    'Trạng thái': t.status === 'approved' ? 'Đã duyệt' : t.status === 'rejected' ? 'Từ chối' : t.status === 'cancelled' ? 'Đã hủy' : 'Chờ duyệt',
+    'Lý do từ chối': t.rejectReason || '',
     'Thời gian tạo': formatDateTime(t.createdAt),
+    'Thời gian xử lý': t.resolvedAt ? formatDateTime(t.resolvedAt) : '',
   }));
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(rows);
@@ -5499,7 +6024,7 @@ async function restoreDefaultSample() {
 
 function renderAdminSettings() {
   const s = DB.settings;
-  const previewUrl = buildQrImageUrl(s.unitPrice * 10, `${s.transferPrefix} DEMO 10L`);
+  const previewUrl = buildQrImageUrl(s.unitPrice * 10, `${s.transferPrefix} 123456 10L`);
   const cloudBadge = CloudDB.mode === 'online'
     ? `<span class="cloud-badge online"><span class="cloud-dot"></span> Online • ${esc(CloudDB.projectId)}</span>`
     : CloudDB.mode === 'error'
@@ -5520,7 +6045,7 @@ function renderAdminSettings() {
           : 'Hiện đang lưu cục bộ trên trình duyệt này. Để thay đổi QR, tạo/xóa tài khoản hiển thị đồng bộ trên MỌI máy và tài khoản Admin, hãy kết nối <b>Firebase Firestore miễn phí</b> qua file <code>firebase-config.js</code>.'}
       </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-primary btn-sm" onclick="openFirestoreRulesV5Modal()">Xem firestore.rules (v5)</button>
+        <button type="button" class="btn-primary btn-sm" onclick="openFirestoreRulesV6Modal()">Xem firestore.rules (v6)</button>
         <button type="button" class="btn-soft btn-sm" onclick="openFirebaseConfigBuilderModal()">Tạo nhanh file firebase-config.js</button>
         <button type="button" class="btn-secondary btn-sm" onclick="openFirebaseGuideModal()">Hướng dẫn bật Online</button>
         ${CloudDB.mode === 'online'
@@ -5842,7 +6367,7 @@ async function changeAdminPasswordNow() {
   }
 }
 
-function generateFirestoreRulesV5Text() {
+function generateFirestoreRulesV6Text() {
   return `rules_version = '2';
 
 service cloud.firestore {
@@ -5857,7 +6382,7 @@ service cloud.firestore {
       allow read, write: if chunkId.matches('^chunk_[0-9]+$');
     }
 
-    // 3. Tài khoản người dùng (bản v5 lưu SHA-256 hash; không cho xóa admin)
+    // 3. Tài khoản người dùng (lưu SHA-256 hash; không cho xóa admin)
     match /itex_users/{userId} {
       allow read: if true;
       allow create, update: if request.resource.data.role in ['user', 'admin']
@@ -5865,9 +6390,17 @@ service cloud.firestore {
       allow delete: if resource.data.role != 'admin';
     }
 
-    // 4. Giao dịch nạp tiền QR
+    // 4. Giao dịch nạp tiền QR (bản v6: kiểm tra trạng thái & kiểu dữ liệu)
     match /itex_transactions/{txId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if request.resource.data.status in ['pending', 'approved', 'rejected', 'cancelled']
+                    && request.resource.data.turns is number
+                    && request.resource.data.turns >= 1
+                    && request.resource.data.amount is number
+                    && request.resource.data.amount >= 0
+                    && (!('orderCode' in request.resource.data) || request.resource.data.orderCode is string);
+      allow update: if request.resource.data.status in ['pending', 'approved', 'rejected', 'cancelled'];
+      allow delete: if true;
     }
 
     // 5. Lịch sử trộn đề
@@ -5883,17 +6416,17 @@ service cloud.firestore {
 }`;
 }
 
-function openFirestoreRulesV5Modal() {
-  const rulesText = generateFirestoreRulesV5Text();
-  showModal('Bộ Firestore Security Rules (bản v5)', `
+function openFirestoreRulesV6Modal() {
+  const rulesText = generateFirestoreRulesV6Text();
+  showModal('Bộ Firestore Security Rules (bản v6)', `
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
-      Bản <b>v5</b> đồng bộ trực tiếp Firestore (không dùng Google Auth / Firebase Auth để chạy được <code>admin / admin</code> ngay). Hãy dán đè đoạn sau vào <b>Firebase Console → Firestore Database → Rules → Publish</b> (nhất là nếu trước đó bạn từng dán Rules của v4).
+      Bản <b>v6</b> tương thích hoàn toàn dữ liệu v5, thêm kiểm tra trạng thái <code>cancelled</code> và kiểu dữ liệu đơn nạp tiền. Dán vào <b>Firebase Console → Firestore Database → Rules → Publish</b>.
     </p>
-    <textarea id="rules-v5-box" class="code-area" style="min-height:260px;" readonly>${esc(rulesText)}</textarea>
+    <textarea id="rules-v6-box" class="code-area" style="min-height:260px;" readonly>${esc(rulesText)}</textarea>
   `, `
     <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
-    <button type="button" class="btn-soft" onclick="copyText(document.getElementById('rules-v5-box').value,'Đã sao chép firestore.rules v5!')">${ICONS.copy} Sao chép Rules</button>
-    <button type="button" class="btn-primary" onclick="downloadBlob(new Blob([document.getElementById('rules-v5-box').value],{type:'text/plain;charset=utf-8'}),'firestore.rules')">${ICONS.download} Tải firestore.rules</button>
+    <button type="button" class="btn-soft" onclick="copyText(document.getElementById('rules-v6-box').value,'Đã sao chép firestore.rules v6!')">${ICONS.copy} Sao chép Rules</button>
+    <button type="button" class="btn-primary" onclick="downloadBlob(new Blob([document.getElementById('rules-v6-box').value],{type:'text/plain;charset=utf-8'}),'firestore.rules')">${ICONS.download} Tải firestore.rules</button>
   `, true);
 }
 
@@ -5906,7 +6439,7 @@ function openFirebaseGuideModal() {
       </div></div>
       <div class="guide-step"><div class="guide-num">2</div><div>
         <strong>Bật Firestore Database</strong>
-        <div style="color:var(--text-secondary);">Menu trái chọn <b>Build → Firestore Database → Create database</b> → chọn khu vực <code>asia-southeast1</code> (Singapore) → chọn <b>Start in test mode</b> → <b>Create</b>, sau đó vào tab <b>Rules</b> dán đè <code>firestore.rules</code> của bản v5 để không bị hết hạn sau 30 ngày.</div>
+        <div style="color:var(--text-secondary);">Menu trái chọn <b>Build → Firestore Database → Create database</b> → chọn khu vực <code>asia-southeast1</code> (Singapore) → chọn <b>Start in test mode</b> → <b>Create</b>, sau đó vào tab <b>Rules</b> dán đè <code>firestore.rules</code> của bản v6 để không bị hết hạn sau 30 ngày.</div>
       </div></div>
       <div class="guide-step"><div class="guide-num">3</div><div>
         <strong>Lấy mã cấu hình Web App (firebaseConfig)</strong>
@@ -5960,7 +6493,7 @@ function buildAndDownloadFirebaseConfig() {
     return;
   }
 
-  const fileContent = `// Cấu hình Firebase Firestore cho iTeX Trộn Đề Trắc Nghiệm (phiên bản v5)
+  const fileContent = `// Cấu hình Firebase Firestore cho iTeX Trộn Đề Trắc Nghiệm (phiên bản v6)
 // Tải file này lên cùng thư mục với index.html trên nhánh main của GitHub.
 window.ITEX_FIREBASE_CONFIG = ${JSON.stringify(parsed, null, 2)};
 `;
