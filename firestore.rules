@@ -2,126 +2,32 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // CHỈ UID CỦA ADMIN ĐƯỢC TOÀN QUYỀN.
-    // Thay DAN_UID_ADMIN_CUA_BAN bằng User UID trong:
-    //   Firebase Console -> Authentication -> Users -> cột User UID
-    // (Hoặc đăng nhập trên web, mở mục Tài khoản cá nhân / Cài đặt -> Copy UID)
-    function isAdmin() {
-      return isSignedIn() && request.auth.uid in [
-        'DAN_UID_ADMIN_CUA_BAN'
-      ];
-      // Tùy chọn: nếu đăng nhập Admin bằng Google (email đã xác thực), có thể thêm:
-      // || (isSignedIn() && request.auth.token.email == 'you@gmail.com' && request.auth.token.email_verified == true)
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function maxInitialFreeTurns() {
-      return exists(/databases/$(database)/documents/itex_app/settings)
-        ? get(/databases/$(database)/documents/itex_app/settings).data.defaultFreeTurns
-        : 10;
-    }
-
     // 1. Cài đặt (mã QR, đơn giá, lượt free) & metadata đề mẫu
-    // - Người đã đăng nhập mới được đọc
-    // - Chỉ Admin được ghi/sửa/xóa; user thường chỉ được tăng bộ đếm downloads thêm +1
     match /itex_app/{docId} {
-      allow read: if isSignedIn() && docId in ['settings', 'sampleMeta'];
-      allow create, delete: if isAdmin() && docId in ['settings', 'sampleMeta'];
-      allow update: if isAdmin() || (
-        docId == 'sampleMeta'
-        && isSignedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
-        && request.resource.data.downloads is number
-        && request.resource.data.downloads == resource.data.get('downloads', 0) + 1
-      );
+      allow read, write: if docId in ['settings', 'sampleMeta'];
     }
 
-    // 2. Nội dung file đề mẫu .docx (chỉ Admin được upload/ghi)
+    // 2. File đề mẫu .docx chia nhỏ theo từng chunk
     match /itex_sample_chunks/{chunkId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin() && chunkId.matches('^chunk_[0-9]+$');
+      allow read, write: if chunkId.matches('^chunk_[0-9]+$');
     }
 
-    // 3. Hồ sơ người dùng (không lưu mật khẩu chữ thường)
-    // - Mỗi giáo viên chỉ đọc/cập nhật hồ sơ của chính mình
-    // - Không thể tự nâng quyền admin, tự mở khóa, hoặc tự tăng lượt trộn
-    // - Chỉ Admin xem toàn bộ danh sách, cộng lượt, khóa và xóa user thường
+    // 3. Tài khoản người dùng (bản v5 lưu SHA-256 hash; không cho xóa admin)
     match /itex_users/{userId} {
-      allow read: if isAdmin() || isOwner(userId);
-      allow create: if isAdmin() || (
-        isOwner(userId)
-        && !('password' in request.resource.data)
-        && request.resource.data.role == 'user'
-        && request.resource.data.banned == false
-        && request.resource.data.topupCount == 0
-        && request.resource.data.totalPaid == 0
-        && request.resource.data.turnsUsed == 0
-        && request.resource.data.turnsRemaining is number
-        && request.resource.data.turnsRemaining >= 0
-        && request.resource.data.turnsRemaining <= maxInitialFreeTurns()
-      );
-      allow update: if isAdmin() || (
-        isOwner(userId)
-        && resource.data.get('banned', false) != true
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.banned == resource.data.banned
-        && request.resource.data.topupCount == resource.data.topupCount
-        && request.resource.data.totalPaid == resource.data.totalPaid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarUrl', 'online', 'lastActiveAt', 'turnsRemaining', 'turnsUsed'])
-        && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['turnsRemaining', 'turnsUsed'])
-          || (
-            request.resource.data.turnsRemaining is number
-            && request.resource.data.turnsRemaining >= 0
-            && request.resource.data.turnsRemaining <= resource.data.get('turnsRemaining', 0)
-            && request.resource.data.turnsUsed is number
-            && request.resource.data.turnsUsed >= resource.data.get('turnsUsed', 0)
-          )
-        )
-      );
-      allow delete: if isAdmin() && resource.data.role != 'admin';
+      allow read: if true;
+      allow create, update: if request.resource.data.role in ['user', 'admin']
+                            && request.resource.data.turnsRemaining is number;
+      allow delete: if resource.data.role != 'admin';
     }
 
     // 4. Giao dịch nạp tiền QR
-    // - User chỉ đọc giao dịch của mình và tạo đơn pending khớp đúng đơn giá trong settings
-    // - Chỉ Admin được duyệt/từ chối/xóa
     match /itex_transactions/{txId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.resolvedAt == null
-        && request.resource.data.turns is number
-        && request.resource.data.turns >= 1
-        && request.resource.data.turns <= 500
-        && request.resource.data.amount is number
-        && request.resource.data.amount >= 0
-        && (
-          !exists(/databases/$(database)/documents/itex_app/settings)
-          || (
-            request.resource.data.unitPrice == get(/databases/$(database)/documents/itex_app/settings).data.unitPrice
-            && request.resource.data.amount == request.resource.data.turns * request.resource.data.unitPrice
-          )
-        );
-      allow update, delete: if isAdmin();
+      allow read, write: if true;
     }
 
     // 5. Lịch sử trộn đề
     match /itex_shuffle_logs/{logId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.cost is number
-        && request.resource.data.cost >= 0
-        && request.resource.data.createdAt is number;
-      allow update, delete: if isAdmin();
+      allow read, write: if true;
     }
 
     // Chặn toàn bộ đường dẫn khác

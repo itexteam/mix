@@ -15,7 +15,6 @@
   <!-- Cấu hình Firebase Online (chỉnh trong file firebase-config.js cùng thư mục để đồng bộ đa thiết bị) -->
   <script src="./firebase-config.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
   <style>
     :root {
@@ -487,27 +486,6 @@
     .btn-sm { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
     .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
 
-    .auth-divider {
-      display: flex; align-items: center; gap: 12px;
-      margin: 18px 0; color: var(--text-muted); font-size: 12.5px;
-    }
-    .auth-divider::before, .auth-divider::after {
-      content: ""; flex: 1; height: 1px; background: #e2ebe6;
-    }
-
-    .btn-google {
-      width: 100%; height: 45px;
-      background: #fff; border: 1.5px solid #d7e2dd; border-radius: 10px;
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      font-weight: 600; font-size: 14px; color: #1f332c;
-      transition: all 0.18s ease;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
-    }
-    .btn-google:hover {
-      background: #f8fbf9; border-color: #a9c4b8;
-      box-shadow: 0 4px 12px rgba(6, 66, 49, 0.08);
-    }
-
     .auth-links-bottom {
       text-align: center;
       margin-top: 18px;
@@ -710,7 +688,10 @@
       border-radius: 99px;
       background: #f5f9f7;
       border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
     }
+    .user-chip:hover { border-color: var(--primary); background: var(--primary-softer); }
     .avatar-circle {
       width: 32px; height: 32px; border-radius: 50%;
       background: linear-gradient(135deg, #0f8f5c, #08593a);
@@ -1169,12 +1150,6 @@
     .cloud-badge.error { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
     .cloud-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
     .cloud-badge.online .cloud-dot { animation: pulseOnline 1.8s infinite; }
-    .uid-box {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      background: #f1f6f4; border: 1px dashed var(--primary); border-radius: 9px;
-      padding: 7px 10px; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12px;
-      color: #0b4a33; word-break: break-all;
-    }
     .code-area {
       width: 100%; min-height: 150px; font-family: 'SFMono-Regular', Consolas, monospace;
       font-size: 12px; padding: 10px 12px; border: 1.5px solid var(--border-strong);
@@ -1327,18 +1302,6 @@
               </button>
             </form>
 
-            <div class="auth-divider"><span id="lbl-or-login">Hoặc đăng nhập bằng</span></div>
-
-            <button type="button" class="btn-google" onclick="openGoogleSignIn()">
-              <svg width="19" height="19" viewBox="0 0 48 48">
-                <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
-                <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
-                <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
-                <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
-              </svg>
-              <span id="lbl-google-btn">Tiếp tục với Google</span>
-            </button>
-
             <div class="auth-links-bottom">
               <div><span id="lbl-no-account">Chưa có tài khoản?</span> <a href="javascript:void(0)" onclick="switchAuthMode('register')" style="font-weight:700;" id="lbl-register-now">Đăng ký ngay</a></div>
               <button type="button" class="auth-help-link" onclick="openGuideModal()">
@@ -1351,7 +1314,7 @@
           <!-- Register Form -->
           <div id="auth-form-register" class="hidden">
             <h1>Đăng ký tài khoản</h1>
-            <p class="auth-card-sub">Tạo tài khoản Gmail để nhận ngay <strong id="reg-free-turns">10</strong> lượt trộn đề miễn phí!</p>
+            <p class="auth-card-sub">Tạo tài khoản mới để nhận ngay <strong id="reg-free-turns">10</strong> lượt trộn đề miễn phí!</p>
             <form onsubmit="handleRegister(event); return false;">
               <div class="form-group">
                 <label class="form-label">Họ và tên</label>
@@ -1360,21 +1323,21 @@
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">Địa chỉ Gmail</label>
+                <label class="form-label">Địa chỉ Email</label>
                 <div class="input-wrap">
                   <span class="input-icon">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                   </span>
-                  <input type="email" id="reg-email" placeholder="example@gmail.com" required />
+                  <input type="email" id="reg-email" placeholder="example@email.com" required />
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">Mật khẩu (tối thiểu 6 ký tự)</label>
+                <label class="form-label">Mật khẩu (tối thiểu 4 ký tự)</label>
                 <div class="input-wrap">
                   <span class="input-icon">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </span>
-                  <input type="password" id="reg-password" placeholder="Tạo mật khẩu (≥ 6 ký tự)..." minlength="6" required />
+                  <input type="password" id="reg-password" placeholder="Tạo mật khẩu..." minlength="4" required />
                 </div>
               </div>
               <button type="submit" class="btn-primary btn-block">Đăng ký &amp; Nhận lượt miễn phí</button>
@@ -1387,15 +1350,15 @@
           <!-- Forgot Password Form -->
           <div id="auth-form-forgot" class="hidden">
             <h1>Quên mật khẩu</h1>
-            <p class="auth-card-sub">Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu qua Firebase Authentication (hoặc liên hệ Admin nếu cần hỗ trợ).</p>
+            <p class="auth-card-sub">Nhập email đã đăng ký hoặc liên hệ trực tiếp Admin để được cấp lại mật khẩu nhanh chóng.</p>
             <form onsubmit="handleForgot(event); return false;">
               <div class="form-group">
                 <label class="form-label">Email tài khoản</label>
                 <div class="input-wrap no-icon">
-                  <input type="email" id="forgot-email" placeholder="example@gmail.com" required />
+                  <input type="email" id="forgot-email" placeholder="example@email.com" required />
                 </div>
               </div>
-              <button type="submit" class="btn-primary btn-block" id="btn-forgot-submit">Gửi liên kết đặt lại mật khẩu</button>
+              <button type="submit" class="btn-primary btn-block">Gửi yêu cầu hỗ trợ</button>
             </form>
             <div id="forgot-contact-info" class="alert-box alert-info" style="margin-top:14px;display:none;"></div>
             <div class="auth-links-bottom">
@@ -1469,11 +1432,11 @@
             Tải đề mẫu (.docx)
           </button>
           <button type="button" class="quota-pill" id="topbar-quota-pill" onclick="onQuotaPillClick()"></button>
-          <div class="user-chip">
+          <div class="user-chip" onclick="onUserChipClick()" title="Cài đặt tài khoản / Đổi mật khẩu">
             <div class="avatar-circle" id="topbar-avatar">A</div>
             <div class="user-chip-info">
               <strong id="topbar-user-name">User</strong>
-              <span id="topbar-user-email">user@gmail.com</span>
+              <span id="topbar-user-email">user@itex.edu.vn</span>
             </div>
           </div>
         </div>
@@ -1555,7 +1518,6 @@ function defaultDatabase() {
       adminEmail: 'support@itex.edu.vn',
       adminZaloUrl: '',
       limitWarningMessage: 'Bạn đã sử dụng hết lượt trộn đề miễn phí. Vui lòng quét mã QR thanh toán bên dưới hoặc liên hệ Admin để được gia hạn lượt nhanh chóng!',
-      googleClientId: '',
     },
     sampleExam: {
       isCustom: false,
@@ -1571,9 +1533,10 @@ function defaultDatabase() {
         username: 'admin',
         name: 'Quản trị viên',
         email: 'admin@itex.edu.vn',
-        password: 'admin',
+        ...makePassRecordSync('admin'),
         role: 'admin',
         provider: 'local',
+        mustChangePass: true,
         avatarColor: '#064e3b',
         avatarUrl: '',
         turnsRemaining: 999999,
@@ -1589,10 +1552,10 @@ function defaultDatabase() {
         id: 'u_demo1',
         username: 'nguyenvana',
         name: 'Nguyễn Văn An',
-        email: 'nguyenvana@gmail.com',
-        password: '1234',
+        email: 'nguyenvana@itex.edu.vn',
+        ...makePassRecordSync('1234'),
         role: 'user',
-        provider: 'google',
+        provider: 'local',
         avatarColor: '#1565c0',
         avatarUrl: '',
         turnsRemaining: 6,
@@ -1608,10 +1571,10 @@ function defaultDatabase() {
         id: 'u_demo2',
         username: 'tranthib',
         name: 'Trần Thị Bình',
-        email: 'tranthib@gmail.com',
-        password: '1234',
+        email: 'tranthib@itex.edu.vn',
+        ...makePassRecordSync('1234'),
         role: 'user',
-        provider: 'google',
+        provider: 'local',
         avatarColor: '#6a1b9a',
         avatarUrl: '',
         turnsRemaining: 0,
@@ -1627,8 +1590,8 @@ function defaultDatabase() {
         id: 'u_demo3',
         username: 'levanc',
         name: 'Lê Văn Cường',
-        email: 'levanc@gmail.com',
-        password: '1234',
+        email: 'levanc@itex.edu.vn',
+        ...makePassRecordSync('1234'),
         role: 'user',
         provider: 'local',
         avatarColor: '#00695c',
@@ -1648,7 +1611,7 @@ function defaultDatabase() {
         id: 'tx_1001',
         userId: 'u_demo3',
         userName: 'Lê Văn Cường',
-        userEmail: 'levanc@gmail.com',
+        userEmail: 'levanc@itex.edu.vn',
         turns: 10,
         unitPrice: 5000,
         amount: 50000,
@@ -1662,7 +1625,7 @@ function defaultDatabase() {
         id: 'tx_1002',
         userId: 'u_demo2',
         userName: 'Trần Thị Bình',
-        userEmail: 'tranthib@gmail.com',
+        userEmail: 'tranthib@itex.edu.vn',
         turns: 10,
         unitPrice: 5000,
         amount: 50000,
@@ -1678,7 +1641,7 @@ function defaultDatabase() {
         id: 'sh_1',
         userId: 'u_demo1',
         userName: 'Nguyễn Văn An',
-        userEmail: 'nguyenvana@gmail.com',
+        userEmail: 'nguyenvana@itex.edu.vn',
         fileName: 'De_Kiem_Tra_Toan10_GK1.docx',
         codes: ['101', '102', '103', '104'],
         totalQuestions: 22,
@@ -1689,7 +1652,7 @@ function defaultDatabase() {
         id: 'sh_2',
         userId: 'u_demo2',
         userName: 'Trần Thị Bình',
-        userEmail: 'tranthib@gmail.com',
+        userEmail: 'tranthib@itex.edu.vn',
         fileName: 'De_Toan12_ThuNghiem.docx',
         codes: ['201', '202', '203', '204'],
         totalQuestions: 22,
@@ -1700,32 +1663,127 @@ function defaultDatabase() {
   };
 }
 
-function getConfiguredAdminEmail() {
-  return String(window.ITEX_ADMIN_EMAIL || 'admin@itex.edu.vn').trim().toLowerCase();
+// =====================================================================
+// BẢO MẬT MẬT KHẨU (SHA-256 + SALT, KHÔNG LƯU MẬT KHẨU CHỮ THƯỜNG)
+// =====================================================================
+function sha256HexSync(asciiStr) {
+  // Pure-JS SHA-256 (UTF-8 safe, hoạt động cả trên https://, http:// và file://)
+  const utf8 = unescape(encodeURIComponent(String(asciiStr)));
+  const bytes = [];
+  for (let i = 0; i < utf8.length; i++) bytes.push(utf8.charCodeAt(i));
+
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+  ];
+  let H0 = 0x6a09e667, H1 = 0xbb67ae85, H2 = 0x3c6ef372, H3 = 0xa54ff53a;
+  let H4 = 0x510e527f, H5 = 0x9b05688c, H6 = 0x1f83d9ab, H7 = 0x5be0cd19;
+
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  const hiLen = Math.floor(bitLen / 0x100000000);
+  const loLen = bitLen >>> 0;
+  bytes.push((hiLen >>> 24) & 0xff, (hiLen >>> 16) & 0xff, (hiLen >>> 8) & 0xff, hiLen & 0xff);
+  bytes.push((loLen >>> 24) & 0xff, (loLen >>> 16) & 0xff, (loLen >>> 8) & 0xff, loLen & 0xff);
+
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const W = new Array(64);
+
+  for (let i = 0; i < bytes.length; i += 64) {
+    for (let t = 0; t < 16; t++) {
+      W[t] = ((bytes[i + t * 4] << 24) | (bytes[i + t * 4 + 1] << 16) | (bytes[i + t * 4 + 2] << 8) | bytes[i + t * 4 + 3]) >>> 0;
+    }
+    for (let t = 16; t < 64; t++) {
+      const s0 = (rotr(W[t - 15], 7) ^ rotr(W[t - 15], 18) ^ (W[t - 15] >>> 3)) >>> 0;
+      const s1 = (rotr(W[t - 2], 17) ^ rotr(W[t - 2], 19) ^ (W[t - 2] >>> 10)) >>> 0;
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+    }
+    let a = H0, b = H1, c = H2, d = H3, e = H4, f = H5, g = H6, h = H7;
+    for (let t = 0; t < 64; t++) {
+      const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      const ch = ((e & f) ^ ((~e) & g)) >>> 0;
+      const temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+      const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    H0 = (H0 + a) >>> 0; H1 = (H1 + b) >>> 0; H2 = (H2 + c) >>> 0; H3 = (H3 + d) >>> 0;
+    H4 = (H4 + e) >>> 0; H5 = (H5 + f) >>> 0; H6 = (H6 + g) >>> 0; H7 = (H7 + h) >>> 0;
+  }
+
+  return [H0, H1, H2, H3, H4, H5, H6, H7]
+    .map(v => v.toString(16).padStart(8, '0')).join('');
 }
 
-function getConfiguredAdminUids() {
-  const arr = window.ITEX_ADMIN_UIDS;
-  if (!Array.isArray(arr)) return [];
-  return arr.map(x => String(x || '').trim()).filter(x => x && !x.includes('DAN_'));
+function genSalt(len = 12) {
+  const chars = '0123456789abcdef';
+  const out = [];
+  if (window.crypto && window.crypto.getRandomValues) {
+    const arr = new Uint8Array(len);
+    window.crypto.getRandomValues(arr);
+    for (let i = 0; i < len; i++) out.push(arr[i].toString(16).padStart(2, '0'));
+    return out.join('');
+  }
+  for (let i = 0; i < len * 2; i++) out.push(chars[Math.floor(Math.random() * 16)]);
+  return out.join('');
 }
 
-function isConfiguredAdminAuth(authUser) {
-  if (!authUser) return false;
-  const uid = String(authUser.uid || '').trim();
-  const email = String(authUser.email || '').trim().toLowerCase();
-  if (uid && getConfiguredAdminUids().includes(uid)) return true;
-  if (email && email === getConfiguredAdminEmail()) return true;
+function makePassRecordSync(plainPassword, existingSalt = '') {
+  const passSalt = existingSalt || genSalt(12);
+  const passHash = sha256HexSync(`itex_v5:${passSalt}:${plainPassword}`);
+  return { passSalt, passHash };
+}
+
+function verifyUserPassword(userObj, inputPassword) {
+  if (!userObj) return false;
+  if (userObj.passHash && userObj.passSalt) {
+    return sha256HexSync(`itex_v5:${userObj.passSalt}:${inputPassword}`) === userObj.passHash;
+  }
+  if (typeof userObj.password === 'string') {
+    return userObj.password === inputPassword;
+  }
   return false;
 }
 
 function defaultOnlineDatabase() {
   const now = Date.now();
   const def = defaultDatabase();
+  const adminRec = makePassRecordSync('admin');
   return {
     settings: { ...def.settings, updatedAt: now },
     sampleExam: { ...def.sampleExam, chunkCount: 0, uploadedAt: now, downloads: 0, dataB64: '' },
-    users: [],
+    users: [
+      {
+        id: 'u_admin',
+        username: 'admin',
+        name: 'Quản trị viên',
+        email: 'admin@itex.edu.vn',
+        passSalt: adminRec.passSalt,
+        passHash: adminRec.passHash,
+        mustChangePass: true,
+        role: 'admin',
+        provider: 'local',
+        avatarColor: '#064e3b',
+        avatarUrl: '',
+        turnsRemaining: 999999,
+        turnsUsed: 0,
+        topupCount: 0,
+        totalPaid: 0,
+        banned: false,
+        createdAt: now,
+        lastActiveAt: now,
+        online: false,
+      },
+    ],
     transactions: [],
     shuffleLogs: [],
   };
@@ -1733,30 +1791,20 @@ function defaultOnlineDatabase() {
 
 let DB = loadDB();
 let sampleBytesCache = { key: '', bytes: null };
-let activeAuthUid = '';
 
 // =====================================================================
-// CLOUD SYNC ENGINE v4 (FIREBASE AUTH + STRICT FIRESTORE RULES)
+// CLOUD SYNC ENGINE v5 (FIREBASE FIRESTORE TRỰC TIẾP — KHÔNG GOOGLE AUTH)
 // =====================================================================
 const CloudDB = {
   mode: 'local', // 'local' | 'connecting' | 'online' | 'error'
   projectId: '',
   errorMsg: '',
-  auth: null,
   db: null,
   unsubs: [],
   autoRenderTimer: null,
-  pendingAdminSetup: false,
-  isSeededAdminOk: false,
-  listeningForRole: '',
-  listeningForUid: '',
 
   isOnline() {
     return this.mode === 'online' && this.db !== null;
-  },
-
-  isAuthReady() {
-    return this.mode === 'online' && this.auth !== null;
   },
 
   getConfig() {
@@ -1770,29 +1818,11 @@ const CloudDB = {
   translateError(err) {
     const code = (err && err.code) || '';
     const msg = (err && err.message) || String(err);
-    const map = {
-      'auth/invalid-email': 'Địa chỉ email không hợp lệ.',
-      'auth/user-disabled': 'Tài khoản này đã bị vô hiệu hóa trên Firebase.',
-      'auth/user-not-found': 'Email chưa được đăng ký tài khoản.',
-      'auth/wrong-password': 'Mật khẩu không chính xác.',
-      'auth/invalid-credential': 'Email hoặc mật khẩu không chính xác.',
-      'auth/email-already-in-use': 'Email này đã được sử dụng! Vui lòng đăng nhập hoặc dùng Quên mật khẩu.',
-      'auth/weak-password': 'Mật khẩu quá yếu (Firebase yêu cầu tối thiểu 6 ký tự).',
-      'auth/too-many-requests': 'Thử đăng nhập quá nhiều lần. Vui lòng chờ vài phút rồi thử lại.',
-      'auth/popup-blocked': 'Trình duyệt đang chặn cửa sổ đăng nhập Google. Vui lòng cho phép popup và thử lại.',
-      'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập Google.',
-      'auth/cancelled-popup-request': 'Yêu cầu đăng nhập Google trước đó đã bị hủy.',
-      'auth/unauthorized-domain': 'Tên miền chưa được cấp phép! Vào Firebase Console → Authentication → Settings → Authorized domains để thêm tên miền (VD: itexteam.github.io).',
-      'auth/operation-not-allowed': 'Phương thức đăng nhập này chưa được bật! Vào Firebase Console → Authentication → Sign-in method để bật Email/Password và Google.',
-      'auth/requires-recent-login': 'Vì lý do bảo mật, bạn cần đăng xuất và đăng nhập lại trước khi đổi mật khẩu.',
-      'auth/network-request-failed': 'Lỗi kết nối mạng tới máy chủ xác thực Google/Firebase.',
-    };
-    if (map[code]) return map[code];
     if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
-      return 'Firestore từ chối quyền truy cập (permission-denied). Kiểm tra lại firestore.rules đã điền đúng UID Admin và Publish chưa.';
+      return 'Firestore chưa cho phép đọc/ghi (permission-denied). Nếu bạn đang dùng bộ Rules của bản v4 (có request.auth != null), hãy dán đè file firestore.rules của bản v5 trong Firebase Console → Firestore Database → Rules.';
     }
     if (code === 'not-found' || msg.includes('not found')) {
-      return 'Chưa tạo Firestore Database trong dự án Firebase (Build → Firestore Database → Create database).';
+      return 'Chưa tạo Firestore Database trong dự án Firebase (vào Build → Firestore Database → Create database).';
     }
     if (code === 'unavailable' || msg.includes('offline')) {
       return 'Mất kết nối mạng tới Firebase Firestore. Vui lòng kiểm tra Internet.';
@@ -1803,12 +1833,10 @@ const CloudDB = {
     return msg;
   },
 
-  async waitForSdk(timeoutMs = 10000) {
+  async waitForSdk(timeoutMs = 8000) {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
-      if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function' && typeof firebase.firestore === 'function') {
-        return true;
-      }
+      if (typeof firebase !== 'undefined' && typeof firebase.firestore === 'function') return true;
       await new Promise(r => setTimeout(r, 120));
     }
     return false;
@@ -1826,26 +1854,26 @@ const CloudDB = {
 
     this.mode = 'connecting';
     this.projectId = cfg.projectId || '';
-    showBootOverlay(true, 'Đang kết nối Firebase Auth & Firestore...');
+    showBootOverlay(true, 'Đang kết nối cơ sở dữ liệu trực tuyến...');
 
     try {
-      const sdkReady = await this.waitForSdk(10000);
-      if (!sdkReady) throw new Error('Không tải được Firebase Auth / Firestore SDK từ CDN (kiểm tra mạng hoặc trình chặn quảng cáo).');
+      const sdkReady = await this.waitForSdk(8000);
+      if (!sdkReady) throw new Error('Không tải được Firebase SDK từ CDN (kiểm tra mạng hoặc trình chặn quảng cáo).');
 
       if (!firebase.apps.length) {
         firebase.initializeApp(cfg);
       }
-      this.auth = firebase.auth();
-      this.auth.languageCode = 'vi';
       this.db = firebase.firestore();
+
+      await this.pullAndSeedInitial();
       this.mode = 'online';
       this.errorMsg = '';
+      this.attachListeners();
       updateCloudStatusUI();
       return true;
     } catch (err) {
       console.error('[iTeX CloudDB] Init failed:', err);
       this.mode = 'error';
-      this.auth = null;
       this.db = null;
       this.errorMsg = this.translateError(err);
       updateCloudStatusUI();
@@ -1856,197 +1884,60 @@ const CloudDB = {
     }
   },
 
-  waitForInitialAuth() {
-    if (!this.auth) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      const unsub = this.auth.onAuthStateChanged(user => {
-        try { unsub(); } catch (_) {}
-        resolve(user || null);
-      }, () => {
-        try { unsub(); } catch (_) {}
-        resolve(null);
-      });
-    });
-  },
-
-  async setAuthPersistence(remember) {
-    if (!this.auth) return;
-    try {
-      const p = remember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION;
-      await this.auth.setPersistence(p);
-    } catch (_) {}
-  },
-
-  // Tải & khởi tạo hồ sơ user sau khi Firebase Auth xác thực thành công
-  async hydrateForSignedInUser(authUser, preferredName = '') {
+  async pullAndSeedInitial() {
     const d = this.db;
     const def = defaultOnlineDatabase();
-    this.pendingAdminSetup = false;
-    this.isSeededAdminOk = false;
 
-    const uid = authUser.uid;
-    const email = String(authUser.email || '').trim().toLowerCase();
-    const isGoogle = (authUser.providerData || []).some(p => p && p.providerId === 'google.com');
-    const displayName = (preferredName || authUser.displayName || email.split('@')[0] || 'Giáo viên').trim();
-    const photoUrl = authUser.photoURL || '';
-    const wantsAdmin = isConfiguredAdminAuth(authUser);
+    const [setSnap, metaSnap, usersSnap, txSnap, logsSnap] = await Promise.all([
+      d.collection('itex_app').doc('settings').get(),
+      d.collection('itex_app').doc('sampleMeta').get(),
+      d.collection('itex_users').get(),
+      d.collection('itex_transactions').get(),
+      d.collection('itex_shuffle_logs').orderBy('createdAt', 'desc').limit(200).get().catch(() => d.collection('itex_shuffle_logs').limit(200).get()),
+    ]);
 
-    // 1. Đọc settings nếu có (người dùng đã đăng nhập có quyền read)
-    let settingsData = { ...def.settings };
-    let settingsExists = false;
-    try {
-      const setSnap = await d.collection('itex_app').doc('settings').get();
-      if (setSnap.exists) {
-        settingsExists = true;
-        settingsData = { ...def.settings, ...(setSnap.data() || {}) };
-      }
-    } catch (e) {
-      console.warn('[CloudDB] settings read:', e);
-    }
+    const batch = d.batch();
+    let needCommit = false;
 
-    // 2. Đọc hoặc tạo hồ sơ user trong itex_users/{uid} (KHÔNG LƯU PASSWORD!)
-    const uRef = d.collection('itex_users').doc(uid);
-    const uSnap = await uRef.get();
-    let userData = null;
-
-    if (uSnap.exists) {
-      const raw = uSnap.data() || {};
-      userData = { id: uid, ...raw };
-      delete userData.password;
-
-      // Nếu user được cấu hình làm Admin nhưng role trong Firestore chưa phải admin -> thử nâng quyền (chỉ thành công khi Rules isAdmin() = true)
-      if (wantsAdmin && userData.role !== 'admin') {
-        try {
-          await uRef.update({ role: 'admin', turnsRemaining: Math.max(999999, Number(userData.turnsRemaining) || 0) });
-          userData.role = 'admin';
-          userData.turnsRemaining = Math.max(999999, Number(userData.turnsRemaining) || 0);
-        } catch (err) {
-          if (err && err.code === 'permission-denied') {
-            this.pendingAdminSetup = true;
-          }
-        }
-      }
-
-      // Cập nhật ảnh đại diện Google nếu mới có
-      if (photoUrl && !userData.avatarUrl && userData.banned !== true) {
-        try {
-          await uRef.update({ avatarUrl: photoUrl });
-          userData.avatarUrl = photoUrl;
-        } catch (_) {}
-      }
+    let settingsData;
+    if (setSnap.exists) {
+      settingsData = { ...def.settings, ...(setSnap.data() || {}) };
     } else {
-      const now = Date.now();
-      const freeTurns = Number(settingsData.defaultFreeTurns);
-      const safeInitialTurns = Number.isFinite(freeTurns) && freeTurns >= 0 ? freeTurns : 10;
-      const baseDoc = {
-        id: uid,
-        username: email.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user',
-        name: displayName,
-        email,
-        role: wantsAdmin ? 'admin' : 'user',
-        provider: isGoogle ? 'google' : 'local',
-        avatarColor: wantsAdmin ? '#064e3b' : randomColor(),
-        avatarUrl: photoUrl,
-        turnsRemaining: wantsAdmin ? 999999 : safeInitialTurns,
-        turnsUsed: 0,
-        topupCount: 0,
-        totalPaid: 0,
-        banned: false,
-        createdAt: now,
-        lastActiveAt: now,
-        online: true,
-      };
-
-      if (wantsAdmin) {
-        try {
-          await uRef.set(baseDoc);
-          userData = baseDoc;
-        } catch (err) {
-          if (err && err.code === 'permission-denied') {
-            // Chưa thêm UID vào firestore.rules -> tạo hồ sơ user thường trước để chủ web đăng nhập lấy UID
-            this.pendingAdminSetup = true;
-            const fallbackDoc = { ...baseDoc, role: 'user', avatarColor: randomColor(), turnsRemaining: safeInitialTurns };
-            await uRef.set(fallbackDoc);
-            userData = fallbackDoc;
-          } else {
-            throw err;
-          }
-        }
-      } else {
-        await uRef.set(baseDoc);
-        userData = baseDoc;
-      }
+      settingsData = def.settings;
+      batch.set(d.collection('itex_app').doc('settings'), settingsData);
+      needCommit = true;
     }
 
-    // Nếu là Admin thật -> thử khởi tạo settings & sampleMeta nếu Firestore còn trống
-    let sampleData = { ...def.sampleExam, dataB64: '' };
-    if (userData.role === 'admin') {
-      try {
-        if (!settingsExists) {
-          await d.collection('itex_app').doc('settings').set(settingsData);
-        }
-        const metaSnap = await d.collection('itex_app').doc('sampleMeta').get();
-        if (metaSnap.exists) {
-          sampleData = { ...def.sampleExam, ...(metaSnap.data() || {}), dataB64: '' };
-        } else {
-          const { dataB64, ...metaOnly } = sampleData;
-          await d.collection('itex_app').doc('sampleMeta').set(metaOnly);
-        }
-        this.isSeededAdminOk = true;
-      } catch (err) {
-        if (err && err.code === 'permission-denied') {
-          this.pendingAdminSetup = true;
-        } else {
-          console.warn('[CloudDB] admin seed:', err);
-        }
-      }
+    let sampleData;
+    if (metaSnap.exists) {
+      sampleData = { ...def.sampleExam, ...(metaSnap.data() || {}), dataB64: '' };
     } else {
-      try {
-        const metaSnap = await d.collection('itex_app').doc('sampleMeta').get();
-        if (metaSnap.exists) {
-          sampleData = { ...def.sampleExam, ...(metaSnap.data() || {}), dataB64: '' };
-        }
-      } catch (_) {}
+      sampleData = { ...def.sampleExam, dataB64: '' };
+      const { dataB64, ...metaOnly } = sampleData;
+      batch.set(d.collection('itex_app').doc('sampleMeta'), metaOnly);
+      needCommit = true;
     }
 
-    // Tải danh sách users/transactions/logs theo đúng quyền (Admin = tất cả; User = chỉ của chính mình)
-    let usersArr = [userData];
-    let txArr = [];
-    let logsArr = [];
-
-    if (userData.role === 'admin') {
-      try {
-        const [usersSnap, txSnap, logsSnap] = await Promise.all([
-          d.collection('itex_users').get(),
-          d.collection('itex_transactions').get(),
-          d.collection('itex_shuffle_logs').orderBy('createdAt', 'desc').limit(200).get()
-            .catch(() => d.collection('itex_shuffle_logs').limit(200).get()),
-        ]);
-        usersArr = usersSnap.docs.map(doc => {
-          const x = { id: doc.id, ...doc.data() };
-          delete x.password;
-          return x;
-        });
-        txArr = txSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        logsArr = logsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      } catch (err) {
-        if (err && err.code === 'permission-denied') {
-          this.pendingAdminSetup = true;
-          toast('Tài khoản đang có role Admin nhưng UID chưa khớp trong firestore.rules. Hãy vào Hồ sơ copy UID và cập nhật Rules.', 'warn');
-        }
-      }
-    } else {
-      const [txSnap, logsSnap] = await Promise.all([
-        d.collection('itex_transactions').where('userId', '==', uid).get().catch(() => ({ docs: [] })),
-        d.collection('itex_shuffle_logs').where('userId', '==', uid).get().catch(() => ({ docs: [] })),
-      ]);
-      txArr = txSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      logsArr = logsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    let usersArr = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    // Nếu chưa có tài khoản admin (hoặc tài khoản admin từ v4 không có password/passHash), tự khởi tạo admin / admin (đã băm SHA-256)
+    const usableAdmin = usersArr.find(u => u.role === 'admin' && ((u.passHash && u.passSalt) || typeof u.password === 'string'));
+    if (!usableAdmin) {
+      const adminUser = def.users[0];
+      batch.set(d.collection('itex_users').doc(adminUser.id), adminUser, { merge: true });
+      const idx = usersArr.findIndex(u => u.id === adminUser.id);
+      if (idx >= 0) usersArr[idx] = { ...usersArr[idx], ...adminUser };
+      else usersArr.unshift(adminUser);
+      needCommit = true;
     }
+
+    if (needCommit) {
+      await batch.commit();
+    }
+
+    const txArr = txSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const logsArr = logsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
     DB = {
       settings: settingsData,
@@ -2056,34 +1947,30 @@ const CloudDB = {
       shuffleLogs: logsArr,
     };
     saveLocalCache(DB);
-    return userData;
   },
 
-  attachListeners(uid, role) {
+  attachListeners() {
     this.detachListeners();
-    if (!this.db || !uid) return;
-    this.listeningForUid = uid;
-    this.listeningForRole = role;
+    if (!this.db) return;
     const d = this.db;
     const def = defaultOnlineDatabase();
-    const isAdmin = (role === 'admin' && !this.pendingAdminSetup);
 
     const scheduleUiSync = (kind) => {
       applyBrandTexts();
       updateCloudStatusUI();
       if (currentUser) {
         const fresh = DB.users.find(u => u.id === currentUser.id);
-        if (kind === 'users' && !fresh) {
-          toast('Hồ sơ tài khoản của bạn đã bị Admin xóa.', 'error');
+        if (!fresh) {
+          toast('Tài khoản của bạn đã bị Admin xóa.', 'error');
           handleLogout(true);
           return;
         }
-        if (fresh && fresh.banned) {
+        if (fresh.banned) {
           toast('Tài khoản của bạn đã bị Admin khóa.', 'error');
           handleLogout(true);
           return;
         }
-        if (fresh) currentUser = fresh;
+        currentUser = fresh;
         updateTopbarUI();
         renderSidebar();
         refreshShufflerQuotaBanner();
@@ -2120,67 +2007,31 @@ const CloudDB = {
       scheduleUiSync('sample');
     }, err => console.warn('[CloudDB] sampleMeta listener:', err)));
 
-    if (isAdmin) {
-      this.unsubs.push(d.collection('itex_users').onSnapshot(snap => {
-        DB.users = snap.docs.map(doc => {
-          const x = { id: doc.id, ...doc.data() };
-          delete x.password;
-          return x;
-        });
-        saveLocalCache(DB);
-        scheduleUiSync('users');
-      }, err => console.warn('[CloudDB] admin users listener:', err)));
+    this.unsubs.push(d.collection('itex_users').onSnapshot(snap => {
+      DB.users = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      saveLocalCache(DB);
+      scheduleUiSync('users');
+    }, err => console.warn('[CloudDB] users listener:', err)));
 
-      this.unsubs.push(d.collection('itex_transactions').onSnapshot(snap => {
-        DB.transactions = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        saveLocalCache(DB);
-        scheduleUiSync('tx');
-      }, err => console.warn('[CloudDB] admin tx listener:', err)));
+    this.unsubs.push(d.collection('itex_transactions').onSnapshot(snap => {
+      DB.transactions = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      saveLocalCache(DB);
+      scheduleUiSync('tx');
+    }, err => console.warn('[CloudDB] tx listener:', err)));
 
-      this.unsubs.push(d.collection('itex_shuffle_logs').orderBy('createdAt', 'desc').limit(200).onSnapshot(snap => {
-        DB.shuffleLogs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        saveLocalCache(DB);
-        scheduleUiSync('logs');
-      }, err => console.warn('[CloudDB] admin logs listener:', err)));
-    } else {
-      // User thường chỉ lắng nghe đúng dữ liệu CỦA CHÍNH MÌNH (đạt chuẩn strict Firestore Rules!)
-      this.unsubs.push(d.collection('itex_users').doc(uid).onSnapshot(snap => {
-        if (!snap.exists) {
-          DB.users = [];
-          scheduleUiSync('users');
-          return;
-        }
-        const x = { id: snap.id, ...snap.data() };
-        delete x.password;
-        DB.users = [x];
-        saveLocalCache(DB);
-        scheduleUiSync('users');
-      }, err => console.warn('[CloudDB] user doc listener:', err)));
-
-      this.unsubs.push(d.collection('itex_transactions').where('userId', '==', uid).onSnapshot(snap => {
-        DB.transactions = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        saveLocalCache(DB);
-        scheduleUiSync('tx');
-      }, err => console.warn('[CloudDB] user tx listener:', err)));
-
-      this.unsubs.push(d.collection('itex_shuffle_logs').where('userId', '==', uid).onSnapshot(snap => {
-        DB.shuffleLogs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        saveLocalCache(DB);
-        scheduleUiSync('logs');
-      }, err => console.warn('[CloudDB] user logs listener:', err)));
-    }
+    this.unsubs.push(d.collection('itex_shuffle_logs').orderBy('createdAt', 'desc').limit(200).onSnapshot(snap => {
+      DB.shuffleLogs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      saveLocalCache(DB);
+      scheduleUiSync('logs');
+    }, err => console.warn('[CloudDB] logs listener:', err)));
   },
 
   detachListeners() {
     if (this.autoRenderTimer) { clearTimeout(this.autoRenderTimer); this.autoRenderTimer = null; }
     this.unsubs.forEach(fn => { try { fn(); } catch (_) {} });
     this.unsubs = [];
-    this.listeningForUid = '';
-    this.listeningForRole = '';
   },
 
   async saveSettings(settingsObj) {
@@ -2192,7 +2043,7 @@ const CloudDB = {
 
   async saveUser(userObj) {
     const clean = { ...userObj };
-    if (this.isOnline()) delete clean.password;
+    delete clean.password;
     const idx = DB.users.findIndex(u => u.id === clean.id);
     if (idx >= 0) DB.users[idx] = clean;
     else DB.users.push(clean);
@@ -2202,50 +2053,31 @@ const CloudDB = {
     return true;
   },
 
-  async createAuthUserAsAdmin(name, email, password, turns) {
-    const cfg = this.getConfig();
-    if (!cfg) throw new Error('Chưa có cấu hình Firebase.');
-    const secName = 'itex_admin_creator_' + Date.now();
-    const secApp = firebase.initializeApp(cfg, secName);
-    try {
-      const cred = await secApp.auth().createUserWithEmailAndPassword(email, password);
-      const newUid = cred.user.uid;
-      try { await cred.user.updateProfile({ displayName: name }); } catch (_) {}
-      const newUser = {
-        id: newUid,
-        username: email.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user',
-        name,
-        email: email.toLowerCase(),
-        role: 'user',
-        provider: email.endsWith('@gmail.com') ? 'google' : 'local',
-        avatarColor: randomColor(),
-        avatarUrl: '',
-        turnsRemaining: turns,
-        turnsUsed: 0,
-        topupCount: 0,
-        totalPaid: 0,
-        banned: false,
-        createdAt: Date.now(),
-        lastActiveAt: null,
-        online: false,
-      };
-      await this.db.collection('itex_users').doc(newUid).set(newUser);
-      await secApp.auth().signOut();
-      return newUser;
-    } finally {
-      try { await secApp.delete(); } catch (_) {}
-    }
-  },
-
   async updateUserFields(userId, fields) {
-    const clean = { ...fields };
-    if (this.isOnline()) delete clean.password;
     const u = DB.users.find(x => x.id === userId);
-    if (u) Object.assign(u, clean);
+    const localPatch = { ...fields };
+    const remotePatch = { ...fields };
+    if (localPatch.passHash && localPatch.passSalt) {
+      delete localPatch.password;
+      if (this.isOnline()) {
+        remotePatch.password = firebase.firestore.FieldValue.delete();
+      } else {
+        delete remotePatch.password;
+      }
+    }
+    if (u) {
+      Object.assign(u, localPatch);
+      if (localPatch.passHash && localPatch.passSalt) delete u.password;
+    }
     saveLocalCache(DB);
     if (!this.isOnline()) return saveDB(DB);
-    await this.db.collection('itex_users').doc(userId).update(clean);
+    await this.db.collection('itex_users').doc(userId).update(remotePatch);
     return true;
+  },
+
+  async migrateUserPasswordHash(userId, plainPassword) {
+    const rec = makePassRecordSync(plainPassword);
+    await this.updateUserFields(userId, { passSalt: rec.passSalt, passHash: rec.passHash });
   },
 
   async updatePresence(userId, online) {
@@ -2261,10 +2093,26 @@ const CloudDB = {
       }
       return;
     }
-    if (!this.auth || !this.auth.currentUser) return;
     try {
       await this.db.collection('itex_users').doc(userId).update(payload);
     } catch (_) {}
+  },
+
+  async fetchUserByIdentifier(identLower) {
+    if (!this.isOnline()) {
+      DB = loadDB();
+      return DB.users.find(u =>
+        (u.username && u.username.toLowerCase() === identLower) ||
+        (u.email && u.email.toLowerCase() === identLower)
+      ) || null;
+    }
+    const snap = await this.db.collection('itex_users').get();
+    DB.users = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    saveLocalCache(DB);
+    return DB.users.find(u =>
+      (u.username && u.username.toLowerCase() === identLower) ||
+      (u.email && u.email.toLowerCase() === identLower)
+    ) || null;
   },
 
   async fetchUserById(userId) {
@@ -2275,7 +2123,6 @@ const CloudDB = {
     const doc = await this.db.collection('itex_users').doc(userId).get();
     if (!doc.exists) return null;
     const u = { id: doc.id, ...doc.data() };
-    delete u.password;
     const idx = DB.users.findIndex(x => x.id === u.id);
     if (idx >= 0) DB.users[idx] = u; else DB.users.push(u);
     return u;
@@ -2447,7 +2294,6 @@ const CloudDB = {
     DB.sampleExam.downloads = (DB.sampleExam.downloads || 0) + 1;
     saveLocalCache(DB);
     if (!this.isOnline()) return saveDB(DB);
-    if (!this.auth || !this.auth.currentUser) return;
     try {
       await this.db.collection('itex_app').doc('sampleMeta').update({
         downloads: firebase.firestore.FieldValue.increment(1),
@@ -2473,10 +2319,6 @@ const CloudDB = {
       return b64ToUint8Array(DEFAULT_SAMPLE_DOCX_B64);
     }
 
-    if (!this.auth || !this.auth.currentUser) {
-      return b64ToUint8Array(DEFAULT_SAMPLE_DOCX_B64);
-    }
-
     const snap = await this.db.collection('itex_sample_chunks').get();
     const parts = snap.docs
       .map(doc => doc.data())
@@ -2489,6 +2331,32 @@ const CloudDB = {
     return bytes;
   },
 
+  async pushLocalToCloud() {
+    if (!this.isOnline()) throw new Error('Chưa kết nối Firebase Online.');
+    const local = loadDB();
+    await this.saveSettings(local.settings);
+    for (const u of (local.users || [])) {
+      const clean = { ...u };
+      if (!clean.passHash && typeof clean.password === 'string') {
+        const rec = makePassRecordSync(clean.password);
+        clean.passSalt = rec.passSalt;
+        clean.passHash = rec.passHash;
+        delete clean.password;
+      }
+      await this.db.collection('itex_users').doc(clean.id).set(clean, { merge: true });
+    }
+    for (const tx of (local.transactions || [])) {
+      await this.db.collection('itex_transactions').doc(tx.id).set(tx, { merge: true });
+    }
+    for (const lg of (local.shuffleLogs || [])) {
+      await this.db.collection('itex_shuffle_logs').doc(lg.id).set(lg, { merge: true });
+    }
+    if (local.sampleExam && local.sampleExam.isCustom && local.sampleExam.dataB64) {
+      await this.saveSampleExam(local.sampleExam.name, local.sampleExam.size, local.sampleExam.dataB64);
+    }
+    return true;
+  },
+
   async resetAll() {
     if (!this.isOnline()) {
       localStorage.removeItem(STORAGE_KEY);
@@ -2497,7 +2365,7 @@ const CloudDB = {
     }
     const d = this.db;
     const def = defaultOnlineDatabase();
-    // Chỉ xóa user thường (Rules bảo vệ không cho xóa role == 'admin')
+    // Chỉ xóa user thường để tương thích rule bảo vệ role == 'admin'
     const uSnap = await d.collection('itex_users').get();
     for (const doc of uSnap.docs) {
       if ((doc.data() || {}).role !== 'admin') await doc.ref.delete();
@@ -2509,11 +2377,8 @@ const CloudDB = {
     await d.collection('itex_app').doc('settings').set(def.settings);
     const { dataB64, ...metaOnly } = def.sampleExam;
     await d.collection('itex_app').doc('sampleMeta').set(metaOnly);
-    DB.settings = def.settings;
-    DB.sampleExam = def.sampleExam;
-    DB.transactions = [];
-    DB.shuffleLogs = [];
-    DB.users = DB.users.filter(u => u.role === 'admin');
+    await d.collection('itex_users').doc(def.users[0].id).set(def.users[0]);
+    DB = def;
     sampleBytesCache = { key: '', bytes: null };
     saveLocalCache(DB);
     return true;
@@ -2542,8 +2407,8 @@ function updateCloudStatusUI() {
   if (!badge) return;
   if (CloudDB.mode === 'online') {
     badge.className = 'cloud-badge online';
-    badge.innerHTML = `<span class="cloud-dot"></span><span>Auth + Online • ${esc(CloudDB.projectId)}</span>`;
-    badge.title = 'Đã bật Firebase Authentication & Firestore bảo mật';
+    badge.innerHTML = `<span class="cloud-dot"></span><span>Online • ${esc(CloudDB.projectId)}</span>`;
+    badge.title = 'Đã kết nối Firebase Firestore thời gian thực (bản v5)';
   } else if (CloudDB.mode === 'error') {
     badge.className = 'cloud-badge error';
     badge.innerHTML = `<span class="cloud-dot"></span><span>Lỗi Online</span>`;
@@ -3789,7 +3654,7 @@ const WordEngine = (function () {
 
 
 // =====================================================================
-// AUTHENTICATION v4 (FIREBASE AUTH THẬT: GOOGLE & EMAIL/PASSWORD) & ĐA NGÔN NGỮ
+// AUTHENTICATION v5 (ĐĂNG NHẬP USERNAME / EMAIL — KHÔNG LIÊN KẾT GOOGLE)
 // =====================================================================
 const AUTH_I18N = {
   vi: {
@@ -3800,8 +3665,6 @@ const AUTH_I18N = {
     remember: 'Ghi nhớ đăng nhập',
     forgot: 'Quên mật khẩu?',
     loginBtn: 'Đăng nhập',
-    orLogin: 'Hoặc đăng nhập bằng',
-    googleBtn: 'Tiếp tục với Google',
     noAccount: 'Chưa có tài khoản?',
     registerNow: 'Đăng ký ngay',
     guideLink: 'Hướng dẫn sử dụng',
@@ -3816,8 +3679,6 @@ const AUTH_I18N = {
     remember: 'Remember me',
     forgot: 'Forgot password?',
     loginBtn: 'Sign In',
-    orLogin: 'Or continue with',
-    googleBtn: 'Continue with Google',
     noAccount: "Don't have an account?",
     registerNow: 'Register now',
     guideLink: 'User Guide',
@@ -3847,8 +3708,7 @@ function toggleLang() {
     'lbl-login-title': t.loginTitle, 'lbl-login-sub': t.loginSub,
     'lbl-username': t.username, 'lbl-password': t.password,
     'lbl-remember': t.remember, 'lbl-forgot': t.forgot,
-    'lbl-login-btn': t.loginBtn, 'lbl-or-login': t.orLogin,
-    'lbl-google-btn': t.googleBtn, 'lbl-no-account': t.noAccount,
+    'lbl-login-btn': t.loginBtn, 'lbl-no-account': t.noAccount,
     'lbl-register-now': t.registerNow, 'lbl-guide-link': t.guideLink,
     'btn-lang-toggle': t.langToggle, 'btn-support-link': t.support,
   };
@@ -3885,29 +3745,16 @@ function persistSession(userId, remember) {
   }
 }
 
-async function enterWithFirebaseUser(authUser, preferredName = '') {
-  if (!authUser || activeAuthUid === authUser.uid) return;
-  activeAuthUid = authUser.uid;
-  showBootOverlay(true, 'Đang tải thông tin tài khoản...');
-  try {
-    const userDoc = await CloudDB.hydrateForSignedInUser(authUser, preferredName);
-    if (userDoc.banned) {
-      toast('Tài khoản của bạn đã bị Admin tạm khóa.', 'error');
-      await handleLogout(false);
-      return;
-    }
-    CloudDB.attachListeners(userDoc.id, userDoc.role);
-    enterApp(userDoc);
-    if (CloudDB.pendingAdminSetup) {
-      toast('Cần thêm UID của bạn vào firestore.rules để kích hoạt toàn quyền Admin!', 'warn');
-    }
-  } catch (e) {
-    activeAuthUid = '';
-    console.error('[iTeX] enterWithFirebaseUser failed:', e);
-    toast('Không tải được hồ sơ tài khoản: ' + CloudDB.translateError(e), 'error');
-    try { await CloudDB.auth.signOut(); } catch (_) {}
-  } finally {
-    showBootOverlay(false);
+function onUserChipClick() {
+  if (!currentUser) return;
+  if (currentUser.role === 'admin') {
+    selectTab('admin-settings');
+    setTimeout(() => {
+      const el = document.getElementById('set-admin-pass');
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+    }, 80);
+  } else {
+    selectTab('user-profile');
   }
 }
 
@@ -3939,40 +3786,22 @@ async function handleLogin(ev) {
   const btn = document.getElementById('btn-login-submit');
   if (btn) btn.disabled = true;
   try {
-    const rawIdent = document.getElementById('login-identifier').value.trim();
-    const ident = rawIdent.toLowerCase();
+    const ident = document.getElementById('login-identifier').value.trim().toLowerCase();
     const pass = document.getElementById('login-password').value;
     const remember = document.getElementById('login-remember').checked;
 
-    if (CloudDB.isAuthReady()) {
-      await CloudDB.setAuthPersistence(remember);
-      // Gõ "admin" không có @ sẽ tự ánh xạ sang ITEX_ADMIN_EMAIL trong firebase-config.js
-      const loginEmail = ident.includes('@')
-        ? ident
-        : (ident === 'admin' ? getConfiguredAdminEmail() : '');
-      if (!loginEmail) {
-        toast('Vui lòng nhập đầy đủ địa chỉ Email (hoặc gõ "admin" cho tài khoản quản trị).', 'warn');
-        return false;
-      }
-      const cred = await CloudDB.auth.signInWithEmailAndPassword(loginEmail, pass);
-      toast(`Đăng nhập thành công!`, 'success');
-      await enterWithFirebaseUser(cred.user);
-      return false;
-    }
-
-    // Chế độ Cục bộ (khi chưa cấu hình Firebase)
-    DB = loadDB();
-    const user = DB.users.find(u =>
-      (u.username && u.username.toLowerCase() === ident) ||
-      (u.email && u.email.toLowerCase() === ident)
-    );
-    if (!user || user.password !== pass) {
+    const user = await CloudDB.fetchUserByIdentifier(ident);
+    if (!user || !verifyUserPassword(user, pass)) {
       toast('Tên đăng nhập/Email hoặc mật khẩu không chính xác!', 'error');
       return false;
     }
     if (user.banned) {
       toast('Tài khoản đã bị khóa! Vui lòng liên hệ Admin.', 'error');
       return false;
+    }
+    // Tự động chuyển mật khẩu chữ thường cũ (nếu còn từ bản v3) sang SHA-256 + salt
+    if (!user.passHash && typeof user.password === 'string') {
+      try { await CloudDB.migrateUserPasswordHash(user.id, pass); } catch (_) {}
     }
     persistSession(user.id, remember);
     toast(`Chào mừng ${user.name} quay trở lại!`, 'success');
@@ -3996,37 +3825,43 @@ async function handleRegister(ev) {
       toast('Vui lòng nhập địa chỉ email hợp lệ!', 'warn');
       return false;
     }
-    if (password.length < 6) {
-      toast('Mật khẩu phải có tối thiểu 6 ký tự!', 'warn');
+    if (password.length < 4) {
+      toast('Mật khẩu tối thiểu 4 ký tự!', 'warn');
       return false;
     }
-
-    if (CloudDB.isAuthReady()) {
-      await CloudDB.setAuthPersistence(true);
-      const cred = await CloudDB.auth.createUserWithEmailAndPassword(email, password);
-      try { await cred.user.updateProfile({ displayName: name }); } catch (_) {}
-      toast('Đăng ký tài khoản thành công!', 'success');
-      await enterWithFirebaseUser(cred.user, name);
+    const username = email.split('@')[0].replace(/[^a-z0-9._-]/g, '');
+    if (username === 'admin') {
+      toast('Tên tài khoản "admin" được dành cho quản trị viên. Vui lòng dùng email khác!', 'warn');
       return false;
     }
-
-    // Chế độ Cục bộ
-    DB = loadDB();
-    if (DB.users.some(u => u.email.toLowerCase() === email)) {
+    const existing = await CloudDB.fetchUserByIdentifier(email);
+    if (existing) {
       toast('Email này đã tồn tại! Vui lòng đăng nhập.', 'warn');
       return false;
     }
+
+    const passRec = makePassRecordSync(password);
     const newUser = {
       id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      username: email.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
-      name, email, password, role: 'user', provider: 'local',
-      avatarColor: randomColor(), avatarUrl: '',
-      turnsRemaining: DB.settings.defaultFreeTurns, turnsUsed: 0,
-      topupCount: 0, totalPaid: 0, banned: false,
-      createdAt: Date.now(), lastActiveAt: Date.now(), online: true,
+      username,
+      name,
+      email,
+      passSalt: passRec.passSalt,
+      passHash: passRec.passHash,
+      role: 'user',
+      provider: 'local',
+      avatarColor: randomColor(),
+      avatarUrl: '',
+      turnsRemaining: DB.settings.defaultFreeTurns,
+      turnsUsed: 0,
+      topupCount: 0,
+      totalPaid: 0,
+      banned: false,
+      createdAt: Date.now(),
+      lastActiveAt: Date.now(),
+      online: true,
     };
-    DB.users.push(newUser);
-    saveDB();
+    await CloudDB.saveUser(newUser);
     persistSession(newUser.id, true);
     toast(`Đăng ký thành công! Bạn được tặng ${DB.settings.defaultFreeTurns} lượt trộn đề miễn phí.`, 'success');
     enterApp(newUser);
@@ -4036,35 +3871,11 @@ async function handleRegister(ev) {
   return false;
 }
 
-async function handleForgot(ev) {
+function handleForgot(ev) {
   ev.preventDefault();
-  const email = document.getElementById('forgot-email').value.trim().toLowerCase();
+  const email = document.getElementById('forgot-email').value.trim();
   const box = document.getElementById('forgot-contact-info');
   const s = DB.settings;
-
-  if (CloudDB.isAuthReady()) {
-    const btn = document.getElementById('btn-forgot-submit');
-    if (btn) btn.disabled = true;
-    try {
-      await CloudDB.auth.sendPasswordResetEmail(email);
-      box.className = 'alert-box alert-success';
-      box.style.display = 'flex';
-      box.innerHTML = `${ICONS.check}<div>
-        <strong>Đã gửi email đặt lại mật khẩu tới ${esc(email)}!</strong><br/>
-        Vui lòng kiểm tra hộp thư đến (hoặc mục Spam / Thư rác) và bấm liên kết để tạo mật khẩu mới.
-      </div>`;
-      toast('Đã gửi email đặt lại mật khẩu!', 'success');
-    } catch (e) {
-      box.className = 'alert-box alert-danger';
-      box.style.display = 'flex';
-      box.innerHTML = `${ICONS.alert}<div>${esc(CloudDB.translateError(e))}</div>`;
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-    return false;
-  }
-
-  box.className = 'alert-box alert-info';
   box.style.display = 'flex';
   box.innerHTML = `${ICONS.alert}<div>
     <strong>Đã ghi nhận yêu cầu cho ${esc(email)}</strong><br/>
@@ -4074,115 +3885,12 @@ async function handleForgot(ev) {
   return false;
 }
 
-async function openGoogleSignIn() {
-  // Khi đã bật Firebase Online -> Đăng nhập Google OAuth thật qua Firebase Auth Popup!
-  if (CloudDB.isAuthReady()) {
-    try {
-      await CloudDB.setAuthPersistence(true);
-      const provider = new firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const cred = await CloudDB.auth.signInWithPopup(provider);
-      toast(`Đăng nhập Google thành công: ${cred.user.email}`, 'success');
-      await enterWithFirebaseUser(cred.user);
-    } catch (e) {
-      const code = (e && e.code) || '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        toast('Đã hủy đăng nhập Google.', 'info');
-      } else {
-        toast(CloudDB.translateError(e), 'error');
-      }
-    }
-    return;
-  }
-
-  // Fallback chỉ dùng ở chế độ Cục bộ (khi firebase-config.js == null)
-  const existingGmailUsers = DB.users.filter(u => u.role === 'user' && u.email.endsWith('@gmail.com'));
-  const quickList = existingGmailUsers.slice(0, 4).map(u => `
-    <button type="button" data-email="${esc(u.email)}" data-name="${esc(u.name)}" onclick="signInWithGmailData(this.dataset.email, this.dataset.name, '')" style="width:100%;display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:8px;text-align:left;" onmouseover="this.style.background='#f2f8f5'" onmouseout="this.style.background='#fff'">
-      <span class="avatar-circle" style="background:${esc(u.avatarColor || '#0f8f5c')};">${esc(initials(u.name))}</span>
-      <span style="flex:1;">
-        <strong style="display:block;font-size:13.5px;color:#10241d;">${esc(u.name)}</strong>
-        <span style="font-size:12px;color:var(--text-secondary);">${esc(u.email)}</span>
-      </span>
-      <span class="badge badge-green">${u.turnsRemaining} lượt</span>
-    </button>
-  `).join('');
-
-  showModal('Tiếp tục với Gmail (chế độ cục bộ)', `
-    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
-      Bạn đang chạy offline/cục bộ nên có thể chọn hoặc nhập Gmail nhanh để dùng thử. Khi kết nối Firebase Auth, nút này sẽ tự mở cửa sổ Google chính thức.
-    </p>
-    ${quickList ? `<div style="margin-bottom:14px;"><div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Chọn tài khoản đã có</div>${quickList}</div>` : ''}
-    <div style="border-top:1px solid var(--border);padding-top:14px;">
-      <div class="form-group">
-        <label class="form-label">Địa chỉ Gmail</label>
-        <input type="email" class="field-input" id="g-email" placeholder="giaovien@gmail.com" />
-      </div>
-      <div class="form-group" style="margin-bottom:4px;">
-        <label class="form-label">Họ và tên hiển thị</label>
-        <input type="text" class="field-input" id="g-name" placeholder="VD: Cô Nguyễn Lan Hương" />
-      </div>
-    </div>
-  `, `
-    <button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button>
-    <button type="button" class="btn-primary" onclick="submitGmailModal()">Đăng nhập Gmail</button>
-  `);
-}
-
-function submitGmailModal() {
-  const email = (document.getElementById('g-email').value || '').trim().toLowerCase();
-  const name = (document.getElementById('g-name').value || '').trim();
-  if (!email || !email.includes('@')) {
-    toast('Vui lòng nhập địa chỉ Gmail hợp lệ!', 'warn');
-    return;
-  }
-  signInWithGmailData(email, name || email.split('@')[0], '');
-}
-
-async function signInWithGmailData(email, name, pictureUrl) {
-  DB = loadDB();
-  const cleanEmail = email.toLowerCase();
-  let user = DB.users.find(u => u.email.toLowerCase() === cleanEmail);
-  if (!user) {
-    user = {
-      id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      username: cleanEmail.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
-      name: name || cleanEmail.split('@')[0],
-      email: cleanEmail,
-      password: Math.random().toString(36).slice(2, 10),
-      role: 'user',
-      provider: 'google',
-      avatarColor: randomColor(),
-      avatarUrl: pictureUrl || '',
-      turnsRemaining: DB.settings.defaultFreeTurns,
-      turnsUsed: 0, topupCount: 0, totalPaid: 0, banned: false,
-      createdAt: Date.now(), lastActiveAt: Date.now(), online: true,
-    };
-    DB.users.push(user);
-    saveDB();
-    toast(`Tạo tài khoản Gmail thành công! Tặng bạn ${DB.settings.defaultFreeTurns} lượt miễn phí.`, 'success');
-  } else {
-    if (user.banned) { toast('Tài khoản Gmail này đã bị khóa!', 'error'); return; }
-    toast(`Đăng nhập thành công với ${user.email}`, 'success');
-  }
-  closeModal();
-  persistSession(user.id, true);
-  enterApp(user);
-}
-
-async function handleLogout(forceSkipRemote = false) {
+function handleLogout(forceSkipRemote = false) {
   stopPresenceHeartbeat();
-  const uid = currentUser ? currentUser.id : '';
-  if (uid && !forceSkipRemote) {
-    try { await CloudDB.updatePresence(uid, false); } catch (_) {}
+  if (currentUser && !forceSkipRemote) {
+    CloudDB.updatePresence(currentUser.id, false);
   }
-  CloudDB.detachListeners();
-  if (CloudDB.isAuthReady()) {
-    try { await CloudDB.auth.signOut(); } catch (_) {}
-  }
-  activeAuthUid = '';
   currentUser = null;
-  CloudDB.pendingAdminSetup = false;
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById('view-app').classList.add('hidden');
@@ -4420,21 +4128,6 @@ function buildQuotaBannerHtml() {
   </div>`;
 }
 
-
-function buildPendingAdminBannerHtml() {
-  const uid = esc((currentUser && currentUser.id) || (CloudDB.auth && CloudDB.auth.currentUser && CloudDB.auth.currentUser.uid) || '');
-  return `<div class="alert-box alert-warn" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-    <div>
-      <strong>⚠ Cần kích hoạt quyền Admin trong Firebase Firestore Rules!</strong><br/>
-      UID tài khoản hiện tại của bạn: <code>${uid}</code>. Hãy dán UID này vào <code>firestore.rules</code> rồi nhấn <b>Publish</b>, sau đó tải lại trang (F5).
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button type="button" class="btn-secondary btn-xs" data-uid="${uid}" onclick="copyText(this.dataset.uid,'Đã sao chép UID!')">Copy UID</button>
-      <button type="button" class="btn-primary btn-xs" onclick="openFirestoreRulesModal()">Lấy mã firestore.rules</button>
-    </div>
-  </div>`;
-}
-
 function refreshShufflerQuotaBanner() {
   const el = document.getElementById('shuffler-quota-banner');
   if (el) el.innerHTML = buildQuotaBannerHtml();
@@ -4446,7 +4139,39 @@ function renderShufflerView() {
   const st = shufflerState;
   const stats = st.stats || { trac_nghiem: 0, dung_sai: 0, tra_loi_ngan: 0, tu_luan: 0, tong: 0 };
   const warnCount = st.warnings ? st.warnings.length : 0;
-  const quotaBanner = buildQuotaBannerHtml() + (CloudDB.pendingAdminSetup ? buildPendingAdminBannerHtml() : '');
+
+  let quotaBanner = '';
+  if (!isAdmin) {
+    if (currentUser.turnsRemaining <= 0) {
+      quotaBanner = `
+        <div class="alert-box alert-danger" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+          <div style="display:flex;gap:10px;align-items:center;">
+            ${ICONS.alert}
+            <div><strong>Bạn đã dùng hết ${s.defaultFreeTurns} lượt trộn đề miễn phí!</strong><br/>${esc(s.limitWarningMessage)}</div>
+          </div>
+          <button type="button" class="btn-primary btn-sm" onclick="openPaymentModal(true)">${ICONS.qr} Quét QR nạp lượt (${formatVND(s.unitPrice)}/lượt)</button>
+        </div>`;
+    } else if (currentUser.turnsRemaining <= 3) {
+      quotaBanner = `
+        <div class="alert-box alert-warn" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+          <div style="display:flex;gap:10px;align-items:center;">
+            ${ICONS.alert}
+            <div>Bạn chỉ còn <strong>${currentUser.turnsRemaining} lượt trộn đề</strong>. Nạp thêm sớm để không gián đoạn công việc!</div>
+          </div>
+          <button type="button" class="btn-warning btn-sm" onclick="openPaymentModal(false)">${ICONS.qr} Nạp thêm lượt</button>
+        </div>`;
+    } else {
+      const pct = Math.min(100, Math.round((currentUser.turnsRemaining / Math.max(s.defaultFreeTurns, currentUser.turnsRemaining)) * 100));
+      quotaBanner = `
+        <div class="alert-box alert-success" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+          <div style="display:flex;gap:10px;align-items:center;">
+            ${ICONS.check}
+            <div>Bạn đang có <strong>${currentUser.turnsRemaining} lượt trộn đề khả dụng</strong> (mặc định tặng ${s.defaultFreeTurns} lượt miễn phí khi đăng ký).</div>
+          </div>
+          <span style="font-size:12px;font-weight:700;color:#065f46;">Đơn giá mua thêm: ${formatVND(s.unitPrice)}/lượt</span>
+        </div>`;
+    }
+  }
 
   const logHtml = st.logs.length
     ? st.logs.map(l => `<div class="log-line log-${l.level}">${esc(l.msg)}</div>`).join('')
@@ -5203,45 +4928,29 @@ function renderUserGuide() {
 
 function renderUserProfile() {
   const u = currentUser;
-  const authU = CloudDB.isAuthReady() ? CloudDB.auth.currentUser : null;
-  const isGoogleAuth = authU ? (authU.providerData || []).some(p => p && p.providerId === 'google.com') : (u.provider === 'google');
-  const hasPassProvider = authU ? (authU.providerData || []).some(p => p && p.providerId === 'password') : true;
-
   return `
-    ${CloudDB.pendingAdminSetup ? buildPendingAdminBannerHtml() : ''}
     <div class="grid-2" style="align-items:start;">
       <div class="panel-card">
         <div class="panel-header"><div class="panel-title">Thông tin cá nhân</div></div>
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
           <div class="avatar-circle" style="width:58px;height:58px;font-size:20px;background:${esc(u.avatarColor || '#0f8f5c')};">
             ${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt=""/>` : esc(initials(u.name))}
           </div>
           <div>
             <strong style="font-size:17px;">${esc(u.name)}</strong>
             <div style="font-size:13px;color:var(--text-secondary);">${esc(u.email)}</div>
-            <span class="badge badge-green" style="margin-top:4px;">● Đang hoạt động (${isGoogleAuth ? 'Google Auth' : 'Email/Mật khẩu'})</span>
+            <span class="badge badge-green" style="margin-top:4px;">● Đang hoạt động (Email / Mật khẩu)</span>
           </div>
         </div>
-
-        <div class="form-group">
-          <label class="form-label">Mã định danh tài khoản (Firebase UID — dùng khi cài quyền Admin)</label>
-          <div class="uid-box">
-            <span>${esc(u.id)}</span>
-            <button type="button" class="btn-soft btn-xs" data-uid="${esc(u.id)}" onclick="copyText(this.dataset.uid,'Đã sao chép UID!')">${ICONS.copy} Copy</button>
-          </div>
-        </div>
-
         <form onsubmit="saveMyProfile(event); return false;">
           <div class="form-group">
             <label class="form-label">Họ và tên hiển thị</label>
             <input type="text" class="field-input" id="prof-name" value="${esc(u.name)}" required />
           </div>
-          ${(!CloudDB.isAuthReady() || hasPassProvider)
-            ? `<div class="form-group">
-                <label class="form-label">Đổi mật khẩu mới (tối thiểu 6 ký tự — để trống nếu giữ nguyên)</label>
-                <input type="password" class="field-input" id="prof-pass" placeholder="Nhập mật khẩu mới..." minlength="6" />
-              </div>`
-            : `<div class="alert-box alert-info" style="margin-bottom:14px;font-size:12.5px;">Tài khoản này đăng nhập trực tiếp bằng <b>Google</b> nên mật khẩu được quản lý an toàn trên Google Account của bạn.</div>`}
+          <div class="form-group">
+            <label class="form-label">Đổi mật khẩu mới (để trống nếu giữ nguyên)</label>
+            <input type="password" class="field-input" id="prof-pass" placeholder="Nhập mật khẩu mới..." minlength="4" />
+          </div>
           <button type="submit" class="btn-primary">Lưu thay đổi</button>
         </form>
       </div>
@@ -5264,28 +4973,18 @@ async function saveMyProfile(ev) {
   ev.preventDefault();
   try {
     const newName = document.getElementById('prof-name').value.trim();
-    const passEl = document.getElementById('prof-pass');
-    const newPass = passEl ? passEl.value : '';
-
-    if (CloudDB.isAuthReady() && CloudDB.auth.currentUser) {
-      await CloudDB.updateUserFields(currentUser.id, { name: newName });
-      currentUser.name = newName;
-      try { await CloudDB.auth.currentUser.updateProfile({ displayName: newName }); } catch (_) {}
-      if (newPass) {
-        if (newPass.length < 6) { toast('Mật khẩu mới cần tối thiểu 6 ký tự!', 'warn'); return false; }
-        await CloudDB.auth.currentUser.updatePassword(newPass);
-        toast('Đã cập nhật tên & mật khẩu trên Firebase Auth!', 'success');
-      } else {
-        toast('Đã cập nhật thông tin tài khoản!', 'success');
-      }
-    } else {
-      const fields = { name: newName };
-      if (newPass) fields.password = newPass;
-      await CloudDB.updateUserFields(currentUser.id, fields);
-      Object.assign(currentUser, fields);
-      toast('Đã cập nhật thông tin tài khoản!', 'success');
+    const newPass = document.getElementById('prof-pass').value;
+    const fields = { name: newName };
+    if (newPass) {
+      if (newPass.length < 4) { toast('Mật khẩu mới cần tối thiểu 4 ký tự!', 'warn'); return false; }
+      const rec = makePassRecordSync(newPass);
+      fields.passSalt = rec.passSalt;
+      fields.passHash = rec.passHash;
+      if (currentUser.role === 'admin') fields.mustChangePass = false;
     }
+    await CloudDB.updateUserFields(currentUser.id, fields);
     updateTopbarUI();
+    toast(newPass ? 'Đã cập nhật thông tin & mật khẩu mới!' : 'Đã cập nhật thông tin tài khoản!', 'success');
     renderCurrentTab();
   } catch (e) {
     toast('Không thể lưu hồ sơ: ' + CloudDB.translateError(e), 'error');
@@ -5307,9 +5006,9 @@ function renderAdminOverview() {
   return `
     ${CloudDB.mode === 'online'
       ? `<div class="alert-box alert-success" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
-          <div><strong>🟢 Đang đồng bộ Online bảo mật (Firebase Auth + Firestore)</strong> — Project: <code>${esc(CloudDB.projectId)}</code>. Dữ liệu bảo vệ bằng Security Rules.</div>
+          <div><strong>🟢 Đang đồng bộ Online thời gian thực (Firebase Firestore — v5)</strong> — Project: <code>${esc(CloudDB.projectId)}</code>. Mọi thay đổi mật khẩu Admin, mã QR, đơn giá, tài khoản và trạng thái online đều cập nhật tức thời.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn-soft btn-xs" onclick="openFirestoreRulesModal()">Xem firestore.rules</button>
+            <button type="button" class="btn-soft btn-xs" onclick="openFirestoreRulesV5Modal()">Xem firestore.rules</button>
             <button type="button" class="btn-secondary btn-xs" onclick="manualCloudRefresh()">Làm mới</button>
           </div>
         </div>`
@@ -5329,6 +5028,13 @@ function renderAdminOverview() {
           </div>
         </div>`
     }
+
+    ${currentUser && currentUser.role === 'admin' && currentUser.mustChangePass
+      ? `<div class="alert-box alert-warn" style="margin-bottom:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div><strong>🔑 Mẹo bảo mật:</strong> Bạn đang dùng mật khẩu Admin mặc định (<code>admin</code>). Bạn có thể đổi sang mật khẩu riêng bất cứ lúc nào ngay bên trong mục <b>Cài đặt &amp; Mã QR</b>.</div>
+          <button type="button" class="btn-warning btn-xs" onclick="onUserChipClick()">Đổi mật khẩu ngay</button>
+        </div>`
+      : ''}
 
     <div class="grid-5" style="margin-bottom:18px;">
       <div class="kpi-card">
@@ -5438,7 +5144,6 @@ function renderAdminUsers() {
           <div>
             <strong>${esc(u.name)}</strong> ${u.banned ? '<span class="badge badge-red">Đã khóa</span>' : ''}<br/>
             <span style="font-size:12px;color:var(--text-muted);">${esc(u.email)}</span>
-            <span class="badge ${u.provider === 'google' ? 'badge-blue' : 'badge-gray'}" style="margin-left:4px;font-size:10px;">${u.provider === 'google' ? 'Gmail' : 'Email'}</span>
           </div>
         </div>
       </td>
@@ -5477,7 +5182,7 @@ function renderAdminUsers() {
           ).join('')}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="text" class="field-input" style="width:220px;padding:7px 11px;" placeholder="Tìm tên hoặc Gmail..." value="${esc(adminUserSearch)}" oninput="adminUserSearch=this.value;renderAdminUsersTableOnly();" />
+          <input type="text" class="field-input" style="width:220px;padding:7px 11px;" placeholder="Tìm tên hoặc email..." value="${esc(adminUserSearch)}" oninput="adminUserSearch=this.value;renderAdminUsersTableOnly();" />
           <button type="button" class="btn-primary btn-sm" onclick="openAddUserModal()">+ Thêm người dùng</button>
         </div>
       </div>
@@ -5536,90 +5241,56 @@ async function quickAddTurns(userId, qty) {
 }
 
 function openAddUserModal() {
-  const isOnline = CloudDB.isAuthReady();
   showModal('Thêm tài khoản người dùng mới', `
     <div class="form-group"><label class="form-label">Họ và tên</label><input class="field-input" id="nu-name" placeholder="VD: Cô Phạm Thị Hoa" /></div>
-    <div class="form-group"><label class="form-label">Email / Gmail</label><input class="field-input" id="nu-email" type="email" placeholder="phamhoa@gmail.com" /></div>
+    <div class="form-group"><label class="form-label">Email</label><input class="field-input" id="nu-email" type="email" placeholder="phamhoa@email.com" /></div>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label">Mật khẩu ${isOnline ? '(≥ 6 ký tự)' : ''}</label><input class="field-input" id="nu-pass" value="${isOnline ? '123456' : '1234'}" /></div>
+      <div class="form-group"><label class="form-label">Mật khẩu</label><input class="field-input" id="nu-pass" value="1234" /></div>
       <div class="form-group"><label class="form-label">Số lượt ban đầu</label><input class="field-input" id="nu-turns" type="number" min="0" value="${DB.settings.defaultFreeTurns}" /></div>
     </div>
-    ${isOnline ? '<p style="font-size:12px;color:var(--text-secondary);">Hệ thống sẽ tạo tài khoản thật trên <b>Firebase Authentication</b> mà không làm đăng xuất Admin.</p>' : ''}
-  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-primary" id="btn-create-user-ok" onclick="submitNewUser()">Tạo tài khoản</button>`);
+  `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-primary" onclick="submitNewUser()">Tạo tài khoản</button>`);
 }
 
 async function submitNewUser() {
-  const btn = document.getElementById('btn-create-user-ok');
-  if (btn) btn.disabled = true;
   try {
     const name = document.getElementById('nu-name').value.trim();
     const email = document.getElementById('nu-email').value.trim().toLowerCase();
     const pass = document.getElementById('nu-pass').value;
     const turns = Math.max(0, parseInt(document.getElementById('nu-turns').value, 10) || 0);
     if (!name || !email.includes('@')) { toast('Vui lòng nhập đủ tên và email hợp lệ.', 'warn'); return; }
-
-    if (CloudDB.isAuthReady()) {
-      if (pass.length < 6) { toast('Firebase yêu cầu mật khẩu tối thiểu 6 ký tự!', 'warn'); return; }
-      await CloudDB.createAuthUserAsAdmin(name, email, pass, turns);
-      closeModal();
-      toast(`Đã tạo tài khoản Firebase Auth cho ${email}!`, 'success');
-      renderCurrentTab();
-      return;
-    }
-
-    DB = loadDB();
-    if (DB.users.some(u => u.email.toLowerCase() === email)) { toast('Email đã tồn tại!', 'warn'); return; }
+    const exist = await CloudDB.fetchUserByIdentifier(email);
+    if (exist) { toast('Email đã tồn tại!', 'warn'); return; }
+    const passRec = makePassRecordSync(pass || '1234');
     const newUser = {
       id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      username: email.split('@')[0], name, email, password: pass || '1234',
-      role: 'user', provider: email.endsWith('@gmail.com') ? 'google' : 'local',
+      username: email.split('@')[0].replace(/[^a-z0-9._-]/g, ''),
+      name, email,
+      passSalt: passRec.passSalt, passHash: passRec.passHash,
+      role: 'user', provider: 'local',
       avatarColor: randomColor(), avatarUrl: '', turnsRemaining: turns, turnsUsed: 0,
       topupCount: 0, totalPaid: 0, banned: false, createdAt: Date.now(), lastActiveAt: null, online: false,
     };
     await CloudDB.saveUser(newUser);
     closeModal();
-    toast('Đã thêm tài khoản mới (cục bộ)!', 'success');
+    toast(CloudDB.isOnline() ? 'Đã thêm tài khoản mới lên hệ thống Online!' : 'Đã thêm tài khoản mới (cục bộ)!', 'success');
     renderCurrentTab();
   } catch (e) {
     toast('Lỗi tạo tài khoản: ' + CloudDB.translateError(e), 'error');
-  } finally {
-    if (btn) btn.disabled = false;
   }
 }
 
 function openEditUserModal(userId) {
   const u = DB.users.find(x => x.id === userId);
   if (!u) return;
-  const isOnline = CloudDB.isAuthReady();
   showModal(`Chỉnh sửa: ${u.name}`, `
-    <div class="form-group">
-      <label class="form-label">UID tài khoản</label>
-      <div class="uid-box"><span>${esc(u.id)}</span><button type="button" class="btn-soft btn-xs" data-uid="${esc(u.id)}" onclick="copyText(this.dataset.uid,'Đã sao chép UID!')">Copy</button></div>
-    </div>
     <div class="form-group"><label class="form-label">Họ và tên</label><input class="field-input" id="eu-name" value="${esc(u.name)}" /></div>
-    <div class="form-group"><label class="form-label">Email</label><input class="field-input" id="eu-email" value="${esc(u.email)}" ${isOnline ? 'readonly style="background:#f3f6f4;"' : ''} /></div>
+    <div class="form-group"><label class="form-label">Email</label><input class="field-input" id="eu-email" value="${esc(u.email)}" /></div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Số lượt còn lại</label><input class="field-input" id="eu-turns" type="number" min="0" value="${u.turnsRemaining}" /></div>
-      <div class="form-group"><label class="form-label">Số lần nạp tiền (thủ công)</label><input class="field-input" id="eu-topup" type="number" min="0" value="${u.topupCount || 0}" /></div>
+      <div class="form-group"><label class="form-label">Đặt lại mật khẩu (tùy chọn)</label><input class="field-input" id="eu-pass" placeholder="Để trống nếu giữ nguyên" /></div>
     </div>
-    ${isOnline
-      ? `<div class="alert-box alert-info" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px;">
-           <span>Mật khẩu được bảo vệ bởi Firebase Auth (không lưu chữ thường).</span>
-           <button type="button" class="btn-soft btn-xs" data-email="${esc(u.email)}" onclick="sendResetMailForUser(this.dataset.email)">Gửi email đặt lại MK</button>
-         </div>`
-      : `<div class="form-group"><label class="form-label">Đặt lại mật khẩu (tùy chọn)</label><input class="field-input" id="eu-pass" placeholder="Để trống nếu giữ nguyên" /></div>`
-    }
+    <div class="form-group"><label class="form-label">Số lần nạp tiền (thủ công)</label><input class="field-input" id="eu-topup" type="number" min="0" value="${u.topupCount || 0}" /></div>
   `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-primary" onclick="submitEditUser('${u.id}')">Lưu thay đổi</button>`);
-}
-
-async function sendResetMailForUser(email) {
-  if (!CloudDB.isAuthReady()) return;
-  try {
-    await CloudDB.auth.sendPasswordResetEmail(email);
-    toast(`Đã gửi email đặt lại mật khẩu tới ${email}!`, 'success');
-  } catch (e) {
-    toast('Không gửi được email đặt lại MK: ' + CloudDB.translateError(e), 'error');
-  }
 }
 
 async function submitEditUser(userId) {
@@ -5628,13 +5299,16 @@ async function submitEditUser(userId) {
     if (!u) return;
     const fields = {
       name: document.getElementById('eu-name').value.trim() || u.name,
+      email: document.getElementById('eu-email').value.trim().toLowerCase() || u.email,
       turnsRemaining: Math.max(0, parseInt(document.getElementById('eu-turns').value, 10) || 0),
       topupCount: Math.max(0, parseInt(document.getElementById('eu-topup').value, 10) || 0),
     };
-    if (!CloudDB.isAuthReady()) {
-      fields.email = document.getElementById('eu-email').value.trim().toLowerCase() || u.email;
-      const npEl = document.getElementById('eu-pass');
-      if (npEl && npEl.value) fields.password = npEl.value;
+    const np = document.getElementById('eu-pass').value;
+    if (np) {
+      if (np.length < 4) { toast('Mật khẩu đặt lại cần tối thiểu 4 ký tự!', 'warn'); return; }
+      const rec = makePassRecordSync(np);
+      fields.passSalt = rec.passSalt;
+      fields.passHash = rec.passHash;
     }
     await CloudDB.updateUserFields(userId, fields);
     closeModal();
@@ -5662,7 +5336,7 @@ function deleteUser(userId) {
   const u = DB.users.find(x => x.id === userId);
   if (!u || u.role === 'admin') return;
   showModal('Xác nhận xóa người dùng', `
-    <p>Bạn chắc chắn muốn xóa hồ sơ <strong>${esc(u.name)}</strong> (${esc(u.email)})?${CloudDB.isAuthReady() ? '<br/><span style="font-size:12px;color:var(--text-secondary);">Lưu ý: Để xóa vĩnh viễn email khỏi đăng nhập, hãy xóa thêm tại Firebase Console → Authentication → Users.</span>' : ''}</p>
+    <p>Bạn chắc chắn muốn xóa tài khoản <strong>${esc(u.name)}</strong> (${esc(u.email)})? Hành động này không thể hoàn tác.</p>
   `, `<button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button><button type="button" class="btn-danger" data-uid="${esc(u.id)}" onclick="confirmDeleteUser(this.dataset.uid)">Xóa vĩnh viễn</button>`);
 }
 
@@ -5845,12 +5519,14 @@ function renderAdminSettings() {
           ? `<span style="color:var(--danger);font-weight:700;">${esc(CloudDB.errorMsg)}</span>`
           : 'Hiện đang lưu cục bộ trên trình duyệt này. Để thay đổi QR, tạo/xóa tài khoản hiển thị đồng bộ trên MỌI máy và tài khoản Admin, hãy kết nối <b>Firebase Firestore miễn phí</b> qua file <code>firebase-config.js</code>.'}
       </p>
-      ${CloudDB.isAuthReady() && currentUser ? `<div class="uid-box" style="margin-bottom:12px;"><span><b>UID Admin của bạn:</b> ${esc(currentUser.id)}</span><button type="button" class="btn-soft btn-xs" data-uid="${esc(currentUser.id)}" onclick="copyText(this.dataset.uid,'Đã sao chép UID Admin!')">Copy UID</button></div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-primary btn-sm" onclick="openFirestoreRulesModal()">Tạo nhanh firestore.rules (khóa bảo mật)</button>
-        <button type="button" class="btn-soft btn-sm" onclick="openFirebaseConfigBuilderModal()">Tạo file firebase-config.js</button>
-        <button type="button" class="btn-secondary btn-sm" onclick="openFirebaseGuideModal()">Hướng dẫn cài Auth &amp; Rules</button>
-        ${CloudDB.mode === 'online' ? `<button type="button" class="btn-secondary btn-sm" onclick="manualCloudRefresh()">Làm mới từ Cloud</button>` : ''}
+        <button type="button" class="btn-primary btn-sm" onclick="openFirestoreRulesV5Modal()">Xem firestore.rules (v5)</button>
+        <button type="button" class="btn-soft btn-sm" onclick="openFirebaseConfigBuilderModal()">Tạo nhanh file firebase-config.js</button>
+        <button type="button" class="btn-secondary btn-sm" onclick="openFirebaseGuideModal()">Hướng dẫn bật Online</button>
+        ${CloudDB.mode === 'online'
+          ? `<button type="button" class="btn-secondary btn-sm" onclick="manualCloudRefresh()">Làm mới từ Cloud</button>
+             <button type="button" class="btn-secondary btn-sm" onclick="pushLocalDataConfirm()">Đẩy dữ liệu cục bộ lên Online</button>`
+          : ''}
       </div>
     </div>
 
@@ -5958,16 +5634,35 @@ function renderAdminSettings() {
 
         <!-- Bảo mật & Sao lưu -->
         <div class="panel-card">
-          <div class="panel-header"><div class="panel-title"><span class="icon-tag">${ICONS.settings}</span> Bảo mật, Google OAuth &amp; Sao lưu dữ liệu</div></div>
-          <div class="form-group">
-            <label class="form-label">Đổi mật khẩu Admin (để trống nếu giữ nguyên)</label>
-            <input type="password" class="field-input" id="set-admin-pass" placeholder="Mật khẩu mới (≥ 6 ký tự trên Firebase Auth)..." />
+          <div class="panel-header"><div class="panel-title"><span class="icon-tag">${ICONS.settings}</span> Bảo mật, Đổi mật khẩu Admin &amp; Sao lưu</div></div>
+          <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
+            Tài khoản đăng nhập: <code>admin</code> ${currentUser && currentUser.mustChangePass ? '<span class="badge badge-amber" style="margin-left:4px;">Đang dùng mật khẩu mặc định</span>' : '<span class="badge badge-green" style="margin-left:4px;">Đã đổi mật khẩu riêng</span>'}
           </div>
-          <div class="form-group">
-            <label class="form-label">Google OAuth Client ID (tùy chọn cho GitHub Pages)</label>
-            <input type="text" class="field-input" id="set-google-cid" value="${esc(s.googleClientId || '')}" placeholder="xxxx.apps.googleusercontent.com" />
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label">Mật khẩu Admin mới</label>
+              <div class="input-wrap no-icon">
+                <input type="password" id="set-admin-pass" placeholder="Để trống nếu giữ nguyên..." autocomplete="new-password" style="padding-right:38px;" />
+                <button type="button" class="input-eye" onclick="togglePasswordVisibility('set-admin-pass', this)" aria-label="Hiện/ẩn mật khẩu">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label">Nhập lại mật khẩu mới</label>
+              <div class="input-wrap no-icon">
+                <input type="password" id="set-admin-pass-confirm" placeholder="Xác nhận mật khẩu..." autocomplete="new-password" style="padding-right:38px;" />
+                <button type="button" class="input-eye" onclick="togglePasswordVisibility('set-admin-pass-confirm', this)" aria-label="Hiện/ẩn mật khẩu">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;">
+          <div style="margin-bottom:14px;">
+            <button type="button" class="btn-soft btn-sm" onclick="changeAdminPasswordNow()">🔑 Đổi mật khẩu Admin ngay</button>
+            <span style="font-size:11.5px;color:var(--text-muted);margin-left:8px;">(Tối thiểu 4 ký tự, đồng bộ online &amp; băm SHA-256)</span>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn-secondary btn-sm" onclick="exportBackupJson()">${ICONS.download} Xuất sao lưu JSON</button>
             <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('import-json-input').click()">${ICONS.upload} Nhập sao lưu JSON</button>
             <button type="button" class="btn-danger btn-sm" onclick="confirmResetDb()">Khôi phục dữ liệu gốc</button>
@@ -6045,7 +5740,6 @@ async function saveAdminSettings(ev) {
     s.adminPhone = document.getElementById('set-phone').value.trim();
     s.adminEmail = document.getElementById('set-email').value.trim();
     s.adminZaloUrl = document.getElementById('set-zalo-url').value.trim();
-    s.googleClientId = document.getElementById('set-google-cid').value.trim();
 
     if (s.qrMode === 'upload' && !s.qrImageDataUrl) {
       toast('Bạn đang chọn chế độ QR ảnh tĩnh nhưng chưa tải ảnh QR lên!', 'warn');
@@ -6054,21 +5748,22 @@ async function saveAdminSettings(ev) {
     await CloudDB.saveSettings(s);
 
     const newPass = document.getElementById('set-admin-pass').value;
+    const confirmPass = document.getElementById('set-admin-pass-confirm') ? document.getElementById('set-admin-pass-confirm').value : '';
     if (newPass) {
-      if (CloudDB.isAuthReady() && CloudDB.auth.currentUser) {
-        if (newPass.length < 6) { toast('Mật khẩu Admin trên Firebase phải từ 6 ký tự trở lên!', 'warn'); return false; }
-        await CloudDB.auth.currentUser.updatePassword(newPass);
-      } else {
-        const adminUser = DB.users.find(u => u.role === 'admin');
-        if (adminUser) {
-          adminUser.password = newPass;
-          await CloudDB.updateUserFields(adminUser.id, { password: newPass });
-        }
+      if (newPass.length < 4) { toast('Mật khẩu Admin mới cần tối thiểu 4 ký tự!', 'warn'); return false; }
+      if (confirmPass && newPass !== confirmPass) { toast('Hai ô mật khẩu mới chưa khớp nhau!', 'warn'); return false; }
+      const adminUser = DB.users.find(u => u.role === 'admin');
+      if (adminUser) {
+        const rec = makePassRecordSync(newPass);
+        await CloudDB.updateUserFields(adminUser.id, {
+          passSalt: rec.passSalt,
+          passHash: rec.passHash,
+          mustChangePass: false,
+        });
       }
     }
 
     applyBrandTexts();
-    ensureGsiLoaded();
     toast(CloudDB.isOnline() ? 'Đã lưu toàn bộ cài đặt & QR lên hệ thống Online!' : 'Đã lưu cài đặt (chế độ cục bộ).', 'success');
     renderCurrentTab();
   } catch (e) {
@@ -6078,12 +5773,14 @@ async function saveAdminSettings(ev) {
 }
 
 async function manualCloudRefresh() {
-  if (!CloudDB.isOnline() || !CloudDB.auth || !CloudDB.auth.currentUser) return;
+  if (!CloudDB.isOnline()) return;
   try {
     toast('Đang đồng bộ lại từ Firebase...', 'info');
-    const freshUser = await CloudDB.hydrateForSignedInUser(CloudDB.auth.currentUser);
-    currentUser = freshUser;
-    CloudDB.attachListeners(freshUser.id, freshUser.role);
+    await CloudDB.pullAndSeedInitial();
+    if (currentUser) {
+      const fresh = DB.users.find(u => u.id === currentUser.id);
+      if (fresh) currentUser = fresh;
+    }
     applyBrandTexts();
     renderSidebar();
     renderCurrentTab();
@@ -6093,120 +5790,89 @@ async function manualCloudRefresh() {
   }
 }
 
-function generateFirestoreRulesText(adminUid) {
-  const safeUid = (adminUid || 'DAN_UID_ADMIN_CUA_BAN').trim();
+function pushLocalDataConfirm() {
+  showModal('Đẩy dữ liệu cục bộ lên Online', `
+    <p style="font-size:13.5px;line-height:1.6;">Thao tác này sẽ ghi đè <b>cài đặt (QR, đơn giá)</b> và gộp danh sách người dùng / giao dịch / đề mẫu đang có trong bộ nhớ trình duyệt này lên Firebase Firestore.</p>
+  `, `
+    <button type="button" class="btn-secondary" onclick="closeModal()">Hủy</button>
+    <button type="button" class="btn-primary" onclick="doPushLocalToCloud()">Xác nhận đẩy lên Online</button>
+  `);
+}
+
+async function doPushLocalToCloud() {
+  try {
+    await CloudDB.pushLocalToCloud();
+    closeModal();
+    toast('Đã đồng bộ toàn bộ dữ liệu cục bộ lên Firebase Online!', 'success');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi đẩy dữ liệu: ' + CloudDB.translateError(e), 'error');
+  }
+}
+
+async function changeAdminPasswordNow() {
+  try {
+    const p1 = (document.getElementById('set-admin-pass').value || '');
+    const p2 = (document.getElementById('set-admin-pass-confirm').value || '');
+    if (!p1) { toast('Vui lòng nhập mật khẩu Admin mới!', 'warn'); return; }
+    if (p1.length < 4) { toast('Mật khẩu Admin mới cần tối thiểu 4 ký tự!', 'warn'); return; }
+    if (p1 !== p2) { toast('Mật khẩu nhập lại không khớp!', 'warn'); return; }
+
+    const adminUser = DB.users.find(u => u.role === 'admin');
+    if (!adminUser) { toast('Không tìm thấy tài khoản Admin.', 'error'); return; }
+    const rec = makePassRecordSync(p1);
+    await CloudDB.updateUserFields(adminUser.id, {
+      passSalt: rec.passSalt,
+      passHash: rec.passHash,
+      mustChangePass: false,
+    });
+    if (currentUser && currentUser.id === adminUser.id) {
+      currentUser.mustChangePass = false;
+      currentUser.passSalt = rec.passSalt;
+      currentUser.passHash = rec.passHash;
+    }
+    document.getElementById('set-admin-pass').value = '';
+    document.getElementById('set-admin-pass-confirm').value = '';
+    toast(CloudDB.isOnline()
+      ? 'Đã đổi mật khẩu Admin & đồng bộ Online thành công!'
+      : 'Đã đổi mật khẩu Admin (cục bộ) thành công!', 'success');
+    renderCurrentTab();
+  } catch (e) {
+    toast('Lỗi đổi mật khẩu: ' + CloudDB.translateError(e), 'error');
+  }
+}
+
+function generateFirestoreRulesV5Text() {
   return `rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // CHỈ UID CỦA ADMIN ĐƯỢC TOÀN QUYỀN (lấy UID trong Hồ sơ hoặc Firebase Auth -> Users)
-    function isAdmin() {
-      return isSignedIn() && request.auth.uid in [
-        '${safeUid}'
-      ];
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function maxInitialFreeTurns() {
-      return exists(/databases/$(database)/documents/itex_app/settings)
-        ? get(/databases/$(database)/documents/itex_app/settings).data.defaultFreeTurns
-        : 10;
-    }
-
     // 1. Cài đặt (mã QR, đơn giá, lượt free) & metadata đề mẫu
     match /itex_app/{docId} {
-      allow read: if isSignedIn() && docId in ['settings', 'sampleMeta'];
-      allow create, delete: if isAdmin() && docId in ['settings', 'sampleMeta'];
-      allow update: if isAdmin() || (
-        docId == 'sampleMeta'
-        && isSignedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
-        && request.resource.data.downloads is number
-        && request.resource.data.downloads == resource.data.get('downloads', 0) + 1
-      );
+      allow read, write: if docId in ['settings', 'sampleMeta'];
     }
 
-    // 2. Nội dung file đề mẫu .docx (chỉ Admin được upload)
+    // 2. File đề mẫu .docx chia nhỏ theo từng chunk
     match /itex_sample_chunks/{chunkId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin() && chunkId.matches('^chunk_[0-9]+$');
+      allow read, write: if chunkId.matches('^chunk_[0-9]+$');
     }
 
-    // 3. Hồ sơ người dùng (không lưu mật khẩu; mỗi người chỉ đọc/sửa hồ sơ chính mình, không thể tự tăng lượt hay nâng quyền Admin)
+    // 3. Tài khoản người dùng (bản v5 lưu SHA-256 hash; không cho xóa admin)
     match /itex_users/{userId} {
-      allow read: if isAdmin() || isOwner(userId);
-      allow create: if isAdmin() || (
-        isOwner(userId)
-        && !('password' in request.resource.data)
-        && request.resource.data.role == 'user'
-        && request.resource.data.banned == false
-        && request.resource.data.topupCount == 0
-        && request.resource.data.totalPaid == 0
-        && request.resource.data.turnsUsed == 0
-        && request.resource.data.turnsRemaining is number
-        && request.resource.data.turnsRemaining >= 0
-        && request.resource.data.turnsRemaining <= maxInitialFreeTurns()
-      );
-      allow update: if isAdmin() || (
-        isOwner(userId)
-        && resource.data.get('banned', false) != true
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.banned == resource.data.banned
-        && request.resource.data.topupCount == resource.data.topupCount
-        && request.resource.data.totalPaid == resource.data.totalPaid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarUrl', 'online', 'lastActiveAt', 'turnsRemaining', 'turnsUsed'])
-        && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['turnsRemaining', 'turnsUsed'])
-          || (
-            request.resource.data.turnsRemaining is number
-            && request.resource.data.turnsRemaining >= 0
-            && request.resource.data.turnsRemaining <= resource.data.get('turnsRemaining', 0)
-            && request.resource.data.turnsUsed is number
-            && request.resource.data.turnsUsed >= resource.data.get('turnsUsed', 0)
-          )
-        )
-      );
-      allow delete: if isAdmin() && resource.data.role != 'admin';
+      allow read: if true;
+      allow create, update: if request.resource.data.role in ['user', 'admin']
+                            && request.resource.data.turnsRemaining is number;
+      allow delete: if resource.data.role != 'admin';
     }
 
-    // 4. Giao dịch nạp tiền QR (user chỉ tạo đơn pending đúng đơn giá; chỉ Admin được duyệt)
+    // 4. Giao dịch nạp tiền QR
     match /itex_transactions/{txId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.resolvedAt == null
-        && request.resource.data.turns is number
-        && request.resource.data.turns >= 1
-        && request.resource.data.turns <= 500
-        && request.resource.data.amount is number
-        && request.resource.data.amount >= 0
-        && (
-          !exists(/databases/$(database)/documents/itex_app/settings)
-          || (
-            request.resource.data.unitPrice == get(/databases/$(database)/documents/itex_app/settings).data.unitPrice
-            && request.resource.data.amount == request.resource.data.turns * request.resource.data.unitPrice
-          )
-        );
-      allow update, delete: if isAdmin();
+      allow read, write: if true;
     }
 
-    // 5. Lịch sử trộn đề (chỉ xem của chính mình; Admin xem tất cả)
+    // 5. Lịch sử trộn đề
     match /itex_shuffle_logs/{logId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.cost is number
-        && request.resource.data.cost >= 0
-        && request.resource.data.createdAt is number;
-      allow update, delete: if isAdmin();
+      allow read, write: if true;
     }
 
     // Chặn toàn bộ đường dẫn khác
@@ -6217,46 +5883,44 @@ service cloud.firestore {
 }`;
 }
 
-function openFirestoreRulesModal() {
-  const uid = (CloudDB.isAuthReady() && CloudDB.auth.currentUser && CloudDB.auth.currentUser.uid)
-    || (currentUser && currentUser.id)
-    || 'DAN_UID_ADMIN_CUA_BAN';
-  const rulesText = generateFirestoreRulesText(uid);
-  showModal('Bộ Firestore Security Rules chuẩn (bản v4)', `
+function openFirestoreRulesV5Modal() {
+  const rulesText = generateFirestoreRulesV5Text();
+  showModal('Bộ Firestore Security Rules (bản v5)', `
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
-      Đoạn quy tắc dưới đây đã điền sẵn UID hiện tại của bạn (<code>${esc(uid)}</code>). Vào <b>Firebase Console → Firestore Database → Rules</b>, dán đè toàn bộ rồi bấm <b>Publish</b> để tắt cảnh báo đỏ và khóa quyền Admin!
+      Bản <b>v5</b> đồng bộ trực tiếp Firestore (không dùng Google Auth / Firebase Auth để chạy được <code>admin / admin</code> ngay). Hãy dán đè đoạn sau vào <b>Firebase Console → Firestore Database → Rules → Publish</b> (nhất là nếu trước đó bạn từng dán Rules của v4).
     </p>
-    <textarea id="rules-preview-box" class="code-area" style="min-height:280px;" readonly>${esc(rulesText)}</textarea>
+    <textarea id="rules-v5-box" class="code-area" style="min-height:260px;" readonly>${esc(rulesText)}</textarea>
   `, `
     <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
-    <button type="button" class="btn-soft" onclick="copyText(document.getElementById('rules-preview-box').value,'Đã sao chép firestore.rules!')">${ICONS.copy} Sao chép Rules</button>
-    <button type="button" class="btn-primary" onclick="downloadBlob(new Blob([document.getElementById('rules-preview-box').value],{type:'text/plain;charset=utf-8'}),'firestore.rules')">${ICONS.download} Tải firestore.rules</button>
+    <button type="button" class="btn-soft" onclick="copyText(document.getElementById('rules-v5-box').value,'Đã sao chép firestore.rules v5!')">${ICONS.copy} Sao chép Rules</button>
+    <button type="button" class="btn-primary" onclick="downloadBlob(new Blob([document.getElementById('rules-v5-box').value],{type:'text/plain;charset=utf-8'}),'firestore.rules')">${ICONS.download} Tải firestore.rules</button>
   `, true);
 }
 
 function openFirebaseGuideModal() {
-  showModal('Hướng dẫn bật bảo mật v4 (Firebase Auth + Rules)', `
+  showModal('Hướng dẫn bật lưu trữ Online (Firebase miễn phí)', `
     <div style="display:flex;flex-direction:column;gap:11px;font-size:13px;">
       <div class="guide-step"><div class="guide-num">1</div><div>
-        <strong>Bật 2 nhà cung cấp đăng nhập trong Firebase Authentication</strong>
-        <div style="color:var(--text-secondary);">Vào <b>Build → Authentication → Get started → Sign-in method</b>, bật cả <b>Email/Password</b> và <b>Google</b>.</div>
+        <strong>Tạo dự án Firebase (gói Spark miễn phí)</strong>
+        <div style="color:var(--text-secondary);">Truy cập <code>console.firebase.google.com</code> → bấm <b>Create a project</b> → đặt tên (VD: <code>itex-tronde</code>) → tắt Google Analytics (cho nhanh) → <b>Create</b>.</div>
       </div></div>
       <div class="guide-step"><div class="guide-num">2</div><div>
-        <strong>Thêm tên miền GitHub Pages vào Authorized domains</strong>
-        <div style="color:var(--text-secondary);">Vào <b>Authentication → Settings → Authorized domains → Add domain</b>, thêm <code>itexteam.github.io</code> (nếu chưa có).</div>
+        <strong>Bật Firestore Database</strong>
+        <div style="color:var(--text-secondary);">Menu trái chọn <b>Build → Firestore Database → Create database</b> → chọn khu vực <code>asia-southeast1</code> (Singapore) → chọn <b>Start in test mode</b> → <b>Create</b>, sau đó vào tab <b>Rules</b> dán đè <code>firestore.rules</code> của bản v5 để không bị hết hạn sau 30 ngày.</div>
       </div></div>
       <div class="guide-step"><div class="guide-num">3</div><div>
-        <strong>Tạo tài khoản Admin &amp; lấy UID</strong>
-        <div style="color:var(--text-secondary);">Vào <b>Authentication → Users → Add user</b> tạo tài khoản email <code>admin@itex.edu.vn</code> (hoặc dùng Gmail của bạn đăng nhập Google trên web), sau đó copy cột <b>User UID</b>.</div>
+        <strong>Lấy mã cấu hình Web App (firebaseConfig)</strong>
+        <div style="color:var(--text-secondary);">Bấm biểu tượng bánh răng ⚙ → <b>Project settings</b> → kéo xuống <b>Your apps</b> → bấm biểu tượng <code>&lt;/&gt;</code> (Web) → đặt tên rồi <b>Register app</b> → copy đoạn <code>const firebaseConfig = { ... };</code>.</div>
       </div></div>
       <div class="guide-step"><div class="guide-num">4</div><div>
-        <strong>Dán Rules bảo mật vào Firestore &amp; Publish</strong>
-        <div style="color:var(--text-secondary);">Bấm <b>"Tạo nhanh firestore.rules"</b> bên dưới, đảm bảo đúng UID Admin, dán đè vào <b>Firestore Database → Rules → Publish</b>. Cảnh báo công khai màu đỏ sẽ biến mất!</div>
+        <strong>Tạo &amp; tải file <code>firebase-config.js</code> lên GitHub</strong>
+        <div style="color:var(--text-secondary);">Bấm nút <b>"Tạo nhanh file firebase-config.js"</b> bên dưới, dán đoạn vừa copy vào để tải file chuẩn. Sau đó tải file đó đè lên <code>firebase-config.js</code> ở nhánh <code>main</code> của repo GitHub, chờ ~1 phút và nhấn <b>Ctrl + F5</b>.</div>
       </div></div>
+      <div class="alert-box alert-warn">${ICONS.alert}<div><b>Lưu ý quyền Firestore:</b> Chế độ Test mode mặc định hết hạn sau 30 ngày. Sau đó bạn vào tab <b>Rules</b> trong Firestore để gia hạn hoặc thiết lập quyền bảo mật phù hợp (chi tiết có trong <code>README.md</code>).</div></div>
     </div>
   `, `
     <button type="button" class="btn-secondary" onclick="closeModal()">Đóng</button>
-    <button type="button" class="btn-primary" onclick="openFirestoreRulesModal()">Tạo nhanh firestore.rules</button>
+    <button type="button" class="btn-primary" onclick="openFirebaseConfigBuilderModal()">Tạo nhanh firebase-config.js</button>
   `, true);
 }
 
@@ -6296,13 +5960,9 @@ function buildAndDownloadFirebaseConfig() {
     return;
   }
 
-  const adminEmail = getConfiguredAdminEmail();
-  const adminUids = getConfiguredAdminUids();
-  const fileContent = `// Cấu hình Firebase Authentication + Firestore cho iTeX v4
+  const fileContent = `// Cấu hình Firebase Firestore cho iTeX Trộn Đề Trắc Nghiệm (phiên bản v5)
 // Tải file này lên cùng thư mục với index.html trên nhánh main của GitHub.
 window.ITEX_FIREBASE_CONFIG = ${JSON.stringify(parsed, null, 2)};
-window.ITEX_ADMIN_EMAIL = ${JSON.stringify(adminEmail)};
-window.ITEX_ADMIN_UIDS = ${JSON.stringify(adminUids, null, 2)};
 `;
   downloadBlob(new Blob([fileContent], { type: 'application/javascript;charset=utf-8' }), 'firebase-config.js');
   toast(`Đã tạo firebase-config.js cho dự án "${parsed.projectId}"! Tải file này lên GitHub để bật Online.`, 'success');
@@ -6326,9 +5986,10 @@ function importBackupJson(input) {
       if (!data.users || !data.settings) throw new Error('Cấu trúc file JSON không hợp lệ.');
       DB = data;
       if (CloudDB.isOnline()) {
-        CloudDB.saveSettings(DB.settings)
-          .then(() => { applyBrandTexts(); toast('Đã nhập phần Cài đặt lên Online! (v4 không ghi đè user trực tiếp từ JSON để bảo vệ Firebase Auth).', 'success'); renderCurrentTab(); })
-          .catch(err => toast('Lỗi nhập cài đặt Online: ' + CloudDB.translateError(err), 'error'));
+        saveLocalCache(DB);
+        CloudDB.pushLocalToCloud()
+          .then(() => { applyBrandTexts(); toast('Đã nhập & đồng bộ sao lưu lên Firebase Online!', 'success'); renderCurrentTab(); })
+          .catch(err => toast('Đã nhập cục bộ nhưng lỗi đẩy lên Online: ' + CloudDB.translateError(err), 'error'));
       } else {
         saveDB();
         applyBrandTexts();
@@ -6368,20 +6029,11 @@ async function bootApp() {
   applyBrandTexts();
   updateCloudStatusUI();
 
-  const onlineOk = await CloudDB.init();
+  await CloudDB.init();
   applyBrandTexts();
   updateCloudStatusUI();
 
-  if (onlineOk && CloudDB.isAuthReady()) {
-    // Khởi tạo phiên đăng nhập Firebase Auth (chỉ chờ 1 lần rồi mới render app)
-    const authUser = await CloudDB.waitForInitialAuth();
-    if (authUser) {
-      await enterWithFirebaseUser(authUser);
-    }
-    return;
-  }
-
-  // Fallback chỉ dùng ở chế độ Cục bộ (localStorage)
+  // Tự động nạp phiên đăng nhập cũ nếu tài khoản còn tồn tại & chưa bị khóa
   const savedUid = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
   if (savedUid) {
     const u = DB.users.find(x => x.id === savedUid);
