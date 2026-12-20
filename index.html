@@ -4091,6 +4091,10 @@ function toggleSidebar(open) {
 }
 
 function selectTab(tabId) {
+  if (tabId === 'online-exam') {
+    window.location.href = './tao-de-online-v2.html';
+    return;
+  }
   currentTab = tabId;
   toggleSidebar(false);
   renderSidebar();
@@ -4127,13 +4131,13 @@ function renderSidebar() {
       ${ICONS.shuffle}<span>Trộn đề Word (.docx)</span><span class="nav-badge">∞</span>
     </button>`;
     html += `<button type="button" class="nav-item ${currentTab === 'online-exam' ? 'active' : ''}" onclick="selectTab('online-exam')">
-      ${ICONS.file}<span>Tạo đề kiểm tra Online</span><span class="nav-badge">Mới</span>
+      ${ICONS.file}<span>Tạo đề Online ↗</span><span class="nav-badge">Mới</span>
     </button>`;
   } else {
     html += `<div class="nav-section-label">Chức năng chính</div>`;
     const items = [
       { id: 'user-shuffle', icon: ICONS.shuffle, label: 'Trộn đề Word (.docx)' },
-      { id: 'online-exam', icon: ICONS.file, label: 'Tạo đề kiểm tra Online' },
+      { id: 'online-exam', icon: ICONS.file, label: 'Tạo đề Online ↗' },
       { id: 'user-topup', icon: ICONS.qr, label: 'Nạp lượt & QR', badge: `${currentUser.turnsRemaining}`, alert: currentUser.turnsRemaining <= 0 },
       { id: 'user-history', icon: ICONS.history, label: 'Lịch sử trộn đề' },
       { id: 'user-guide', icon: ICONS.book, label: 'Đề mẫu & Hướng dẫn' },
