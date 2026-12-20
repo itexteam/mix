@@ -4122,14 +4122,18 @@ function renderSidebar() {
         ${it.badge !== '' && it.badge !== undefined ? `<span class="nav-badge ${it.alert ? 'alert' : ''}">${it.badge}</span>` : ''}
       </button>`;
     });
-    html += `<div class="nav-section-label">Công cụ trộn đề</div>`;
+    html += `<div class="nav-section-label">Công cụ trộn đề &amp; Kiểm tra</div>`;
     html += `<button type="button" class="nav-item ${currentTab === 'admin-shuffle' ? 'active' : ''}" onclick="selectTab('admin-shuffle')">
       ${ICONS.shuffle}<span>Trộn đề Word (.docx)</span><span class="nav-badge">∞</span>
+    </button>`;
+    html += `<button type="button" class="nav-item ${currentTab === 'online-exam' ? 'active' : ''}" onclick="selectTab('online-exam')">
+      ${ICONS.file}<span>Tạo đề kiểm tra Online</span><span class="nav-badge">Mới</span>
     </button>`;
   } else {
     html += `<div class="nav-section-label">Chức năng chính</div>`;
     const items = [
       { id: 'user-shuffle', icon: ICONS.shuffle, label: 'Trộn đề Word (.docx)' },
+      { id: 'online-exam', icon: ICONS.file, label: 'Tạo đề kiểm tra Online' },
       { id: 'user-topup', icon: ICONS.qr, label: 'Nạp lượt & QR', badge: `${currentUser.turnsRemaining}`, alert: currentUser.turnsRemaining <= 0 },
       { id: 'user-history', icon: ICONS.history, label: 'Lịch sử trộn đề' },
       { id: 'user-guide', icon: ICONS.book, label: 'Đề mẫu & Hướng dẫn' },
@@ -4187,6 +4191,7 @@ const TAB_TITLES = {
   'admin-settings': ['Cài đặt hệ thống & Mã QR', 'Chỉnh số lượt miễn phí, đơn giá mỗi lượt, mã QR và thông tin liên hệ'],
   'admin-shuffle': ['Trộn đề Word (.docx) — Admin', 'Kiểm tra & trộn đề trực tiếp không giới hạn lượt'],
   'user-shuffle': ['Trộn đề Word (.docx)', 'Tự động nhận diện câu hỏi, bảo toàn công thức Toán và xuất Excel đáp án'],
+  'online-exam': ['Tạo đề kiểm tra Online', 'Soạn đề LaTeX/Ảnh, xuất mã QR cho học sinh quét vào thi và theo dõi trực tiếp'],
   'user-topup': ['Nạp thêm lượt trộn đề', `Đơn giá hiện tại: cập nhật trực tiếp từ quản trị viên`],
   'user-history': ['Lịch sử trộn đề', 'Xem lại danh sách các lần tạo mã đề của bạn'],
   'user-guide': ['Đề mẫu & Hướng dẫn sử dụng', 'Tải đề mẫu chuẩn (.docx) và xem quy tắc soạn đề'],
@@ -4214,11 +4219,26 @@ function renderCurrentTab() {
     case 'admin-settings': root.innerHTML = renderAdminSettings(); break;
     case 'admin-shuffle':
     case 'user-shuffle': root.innerHTML = renderShufflerView(); attachShufflerEvents(); break;
+    case 'online-exam': root.innerHTML = renderOnlineExamTab(); break;
     case 'user-topup': root.innerHTML = renderUserTopup(); updateInlineTopupCalc(); break;
     case 'user-history': root.innerHTML = renderUserHistory(); break;
     case 'user-guide': root.innerHTML = renderUserGuide(); break;
     case 'user-profile': root.innerHTML = renderUserProfile(); break;
   }
+}
+
+
+function renderOnlineExamTab() {
+  return `
+    <div class="panel-card" style="padding:0;overflow:hidden;height:calc(100vh - 110px);min-height:680px;margin-bottom:0;">
+      <iframe
+        src="./tao-de-online.html"
+        style="width:100%;height:100%;border:none;display:block;"
+        allow="fullscreen; clipboard-read; clipboard-write"
+        title="Tạo đề kiểm tra Online"
+      ></iframe>
+    </div>
+  `;
 }
 
 // =====================================================================
